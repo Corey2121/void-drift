@@ -1,0 +1,663 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Void Drift</title>
+<meta name="claude:search" content="Void Drift is a mobile 3D space sandbox game played in third person. Pilots warp between sites and jump between star systems to mine asteroids, fight raider ships, hack relic cans in a grid puzzle, and build and upgrade a planetary base. Ore builds ships in five tiers and base modules, and a skill tree unlocks abilities like boost, missile salvo and shield overcharge. A space trading and mining game with touch joystick controls.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@500;700&family=Saira:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/*
+VOICE: terse cockpit readouts; a pilot's instrument glass, quiet until something matters
+IDEA: a ship's heads-up display laid over open space
+PICTURE: the live 3D scene fills the screen; the HUD hugs the edges, sheets slide up from below
+COLOUR and TYPE: void #04060c, hull cyan #5ef0d2, hostile coral #ff6b5a, each ore its own hue; Saira Condensed over Saira
+LAYOUT: readouts top, joystick bottom left, action cluster bottom right, context action centred above
+*/
+:root{--void:#04060c;--glass:rgba(9,17,27,.74);--line:rgba(140,220,255,.22);--ink:#e8f4ff;--dim:#93a9ba;--cy:#5ef0d2;--co:#ff6b5a;--am:#ffc65a;color-scheme:dark;
+--t:max(10px,env(safe-area-inset-top));--r:max(10px,env(safe-area-inset-right));--b:max(10px,env(safe-area-inset-bottom));--l:max(10px,env(safe-area-inset-left))}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--void);color:var(--ink);font:16px/1.45 Saira,system-ui,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none}
+#gl{position:fixed;inset:0;width:100%;height:100%;display:block}
+#marks{position:fixed;inset:0;pointer-events:none;z-index:1;overflow:hidden}
+.mk{position:absolute;left:0;top:0;pointer-events:auto;cursor:pointer;--c:#dfeaf5}
+.mk i{position:absolute;left:-13px;top:-13px;width:26px;height:26px;border:1.5px solid var(--c);border-radius:4px;opacity:.85}
+.mk span{position:absolute;left:-80px;width:160px;top:16px;text-align:center;font:600 13px/1.2 'Saira Condensed',sans-serif;color:var(--c);text-shadow:0 1px 3px #000;white-space:nowrap}
+.mk b{position:absolute;left:-16px;top:-21px;width:32px;height:3px;background:rgba(255,255,255,.18)}.mk b u{display:block;height:100%;background:var(--co)}
+.mk.enemy{--c:var(--co)}.mk.enemy i{border-radius:50%}.mk.can{--c:var(--cy)}.mk.can i{transform:rotate(45deg) scale(.8)}
+.mk.tg i{border-width:2.5px;opacity:1;animation:pl 1.2s ease-in-out infinite}
+@keyframes pl{50%{transform:scale(1.25)}}
+#hud{position:fixed;inset:0;pointer-events:none;z-index:2}
+#hud .pe,#hud button{pointer-events:auto}
+button{font:600 16px/1 'Saira Condensed',Saira,sans-serif;color:var(--ink);background:var(--glass);border:1px solid var(--line);border-radius:10px;min-height:44px;padding:0 14px;cursor:pointer;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+button:focus-visible{outline:2px solid var(--cy);outline-offset:2px}
+button:disabled{opacity:.4;cursor:default}
+.act{background:rgba(94,240,210,.18);border-color:var(--cy)}
+.top{position:absolute;top:var(--t);left:var(--l);right:var(--r);display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+.loc{background:var(--glass);border:1px solid var(--line);border-radius:10px;padding:6px 10px;flex:0 1 auto;max-width:46vw;white-space:nowrap;overflow:hidden}
+.loc b{display:inline-block;max-width:calc(100% - 44px);overflow:hidden;text-overflow:ellipsis;vertical-align:bottom}
+.loc b{font:700 18px/1.1 'Saira Condensed',sans-serif}
+#sec{font:700 13px 'Saira Condensed';padding:1px 6px;border-radius:5px;margin-left:6px;color:#04060c}
+#siteN{font-size:14px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.menu{display:flex;gap:6px;flex:none;justify-content:flex-end}
+.menu button{position:relative}
+.menu em{position:absolute;top:-4px;right:-4px;min-width:18px;height:18px;border-radius:9px;background:var(--cy);color:#04110e;font:700 12px/18px 'Saira Condensed';font-style:normal;padding:0 4px;display:none}
+.left{position:absolute;left:var(--l);top:calc(var(--t) + 68px);width:min(210px,44vw);display:grid;gap:5px}
+.bar{height:19px;background:rgba(255,255,255,.08);border-radius:5px;position:relative;overflow:hidden;font:600 13px/19px 'Saira Condensed',sans-serif}
+.bar u{position:absolute;inset:0 auto 0 0;width:100%;transition:width .15s}
+.bar span{position:relative;padding-left:7px;text-shadow:0 1px 2px #000}
+#bS u{background:linear-gradient(90deg,#2a8fff,#6cc6ff)}#bH u{background:linear-gradient(90deg,#c9452f,#ff8a5c)}#bC u{background:linear-gradient(90deg,#a68343,#e6c27a)}
+#obj{font-size:14px;line-height:1.3;color:var(--dim);background:var(--glass);border-radius:8px;padding:6px 8px;border:1px solid var(--line)}
+#obj b{color:var(--ink);font-weight:600}
+#tgt{position:absolute;right:var(--r);top:calc(var(--t) + 68px);width:min(220px,46vw);background:var(--glass);border:1px solid var(--line);border-radius:10px;padding:8px 10px;display:none}
+#tgt h4{margin:0;font:700 17px/1.1 'Saira Condensed'}#tgt p{margin:2px 0 6px;font-size:14px;color:var(--dim)}
+#tgt .row{display:flex;gap:6px}#tgt button{flex:1;min-height:38px;padding:0 6px;font-size:15px}
+#toasts{position:absolute;left:50%;top:40%;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:6px;width:min(420px,90vw)}
+.toast{background:rgba(6,12,20,.86);border:1px solid var(--line);border-radius:8px;padding:6px 12px;font-size:15px;text-align:center;animation:tin .25s ease-out}
+@keyframes tin{from{opacity:0;transform:translateY(8px)}}
+#spool{position:absolute;left:50%;top:30%;transform:translateX(-50%);width:min(300px,70vw);text-align:center;display:none;font:700 17px 'Saira Condensed'}
+#spool div{height:4px;background:rgba(255,255,255,.12);border-radius:2px;margin-top:6px;overflow:hidden}#spool u{display:block;height:100%;width:0;background:var(--cy)}
+#stick{position:absolute;left:calc(var(--l) + 6px);bottom:calc(var(--b) + 6px);width:136px;height:136px;border-radius:50%;border:1px solid var(--line);background:radial-gradient(circle,rgba(94,240,210,.08),rgba(9,17,27,.55) 70%);touch-action:none}
+#stick i{position:absolute;left:50%;top:50%;width:58px;height:58px;margin:-29px;border-radius:50%;background:rgba(94,240,210,.22);border:1.5px solid var(--cy)}
+#acts{position:absolute;right:var(--r);bottom:var(--b);display:grid;grid-template-columns:repeat(3,62px);gap:8px;justify-items:center;align-items:center}
+.ab{width:60px;height:60px;border-radius:50%;padding:0;font-size:15px;position:relative;overflow:hidden}
+.ab::after{content:'';position:absolute;inset:0;border-radius:50%;background:conic-gradient(rgba(0,0,0,.62) calc(var(--cd,0)*360deg),transparent 0);pointer-events:none}
+.ab.lg{width:62px;height:62px}
+.ab.on{background:rgba(94,240,210,.32);border-color:var(--cy);box-shadow:0 0 16px rgba(94,240,210,.45)}
+#aFire.on{background:rgba(255,107,90,.35);border-color:var(--co);box-shadow:0 0 16px rgba(255,107,90,.5)}
+.ab.lk{opacity:.42}
+#ctx{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(var(--b) + 156px);border-color:var(--cy);background:rgba(94,240,210,.2);display:none;white-space:nowrap}
+#hit{position:fixed;inset:0;pointer-events:none;z-index:3;box-shadow:inset 0 0 120px rgba(255,70,50,.7);opacity:0;transition:opacity .35s}
+.ov{position:fixed;inset:0;display:none;align-items:center;justify-content:center}.ov.open{display:flex}
+#sheet{z-index:5;background:rgba(2,4,8,.5);align-items:flex-end}
+.sh{width:min(720px,100%);max-height:88vh;max-height:88dvh;background:#0a121c;border:1px solid var(--line);border-bottom:0;border-radius:16px 16px 0 0;display:flex;flex-direction:column;padding-bottom:var(--b);box-shadow:0 -10px 40px rgba(0,0,0,.6)}
+.sh header{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 16px;border-bottom:1px solid var(--line)}
+.sh h2{margin:0;font:700 28px/1.05 'Saira Condensed',sans-serif}
+#shB{overflow:auto;padding:14px 16px 22px;touch-action:pan-y;-webkit-user-select:none}
+.card{border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:10px;background:rgba(255,255,255,.025)}
+.card h3{margin:0 0 2px;font:700 20px/1.1 'Saira Condensed',sans-serif}
+.row{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.muted{color:var(--dim);font-size:15px}
+.lbl{font:700 15px 'Saira Condensed';color:var(--dim);margin:16px 0 8px}
+.pips{display:inline-flex;gap:3px;vertical-align:middle}.pips i{width:16px;height:7px;border-radius:2px;background:rgba(255,255,255,.15)}.pips i.f{background:var(--cy)}
+.cost{display:flex;flex-wrap:wrap;gap:2px 12px;font-size:15px}.cost span{white-space:nowrap}.cost .no{color:var(--co)}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px;vertical-align:1px}
+.res{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:6px 12px;font-size:15px}
+.res div{display:flex;justify-content:space-between;gap:6px;white-space:nowrap}.res b{font-weight:600;font-variant-numeric:tabular-nums}
+table.st{width:100%;border-collapse:collapse;font-size:15px;margin-top:8px}table.st td{padding:4px 0;border-bottom:1px solid rgba(255,255,255,.06)}table.st td+td{text-align:right;font-variant-numeric:tabular-nums}
+.unl{font-size:14px;color:var(--dim);margin-top:4px}.unl .ok{color:var(--cy)}
+.big{font:700 34px/1 'Saira Condensed',sans-serif}
+.smap{width:100%;height:auto;display:block;background:radial-gradient(ellipse at 50% 50%,rgba(94,240,210,.06),transparent 70%);border-radius:12px;border:1px solid var(--line)}
+.smap g{cursor:pointer}.smap text{font:600 4px 'Saira Condensed',sans-serif;fill:#dfeaf5}
+.site{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid rgba(255,255,255,.06)}
+.site b{font-weight:600}.site small{display:block;color:var(--dim);font-size:14px}
+#hack{z-index:6;background:rgba(2,6,10,.82)}
+.hk{width:min(420px,94vw);background:#071318;border:1px solid var(--cy);border-radius:16px;padding:16px}
+.hk h2{margin:0;font:700 26px 'Saira Condensed'}
+#hg{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin:12px 0}
+#hg button{aspect-ratio:1;min-height:0;padding:0;font-size:19px;border-radius:8px;background:rgba(255,255,255,.04)}
+#hg .o{background:rgba(94,240,210,.1);color:var(--cy)}#hg .a{border-color:var(--cy);box-shadow:inset 0 0 12px rgba(94,240,210,.35)}
+#hg .fw{background:rgba(255,107,90,.32);color:#ffd6cf}#hg .core{background:var(--cy);color:#04110e}#hg .cache{background:rgba(255,198,90,.28);color:#ffe2a8}
+#hint{font-size:15px;min-height:44px;color:var(--dim)}
+#dead{z-index:7;background:radial-gradient(circle,rgba(80,10,6,.5),rgba(0,0,0,.85));flex-direction:column;text-align:center}
+#dead h2{font:700 44px/1 'Saira Condensed';margin:0;color:var(--co)}
+#fade{position:fixed;inset:0;background:#e8f6ff;opacity:0;pointer-events:none;z-index:9;transition:opacity .5s}
+#intro{z-index:8;background:linear-gradient(180deg,rgba(3,5,11,.35),rgba(3,5,11,.92) 62%);padding:max(20px,env(safe-area-inset-top)) 20px max(20px,env(safe-area-inset-bottom));align-items:flex-end}
+.in{width:min(620px,100%)}
+.in h1{margin:0;font:700 clamp(44px,12vw,72px)/.95 'Saira Condensed',sans-serif;letter-spacing:.01em}
+.in p{margin:10px 0 14px;color:#c4d4e0;max-width:56ch}
+.in ul{margin:0 0 18px;padding:0;list-style:none;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr));gap:8px 18px;font-size:15px;color:var(--dim)}
+.in li b{color:var(--ink);font-weight:600}
+.in .row{justify-content:flex-start}
+#snd{position:absolute;right:var(--r);bottom:calc(var(--b) + 150px);width:44px;padding:0;display:grid;place-items:center}
+#snd svg{width:22px;height:22px}#snd.off .w{display:none}#snd:not(.off) .x{display:none}
+.cr{font:700 14px/1.3 'Saira Condensed',sans-serif;color:var(--am)}
+.mrow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 12px;padding:10px 0;border-bottom:1px solid rgba(255,255,255,.06);align-items:center}
+.mrow .px{font-size:15px;font-variant-numeric:tabular-nums}.mrow small{display:block;font-size:14px;color:var(--dim)}
+.mbtn{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}.mbtn button{min-height:40px;padding:0 10px;font-size:15px}
+.up{color:#7ef0a0}.dn{color:var(--co)}
+@media (max-width:560px){.mrow{grid-template-columns:1fr}.mbtn{justify-content:flex-start}}
+@media (max-width:480px){.menu{gap:4px}.menu button{padding:0 9px;font-size:15px}.loc{max-width:none}}
+@media (max-height:520px){.left{top:calc(var(--t) + 58px)}#obj{display:none}#ctx{bottom:calc(var(--b) + 8px)}#stick{width:118px;height:118px}}
+@media (prefers-reduced-motion:reduce){.mk.tg i{animation:none}.toast{animation:none}}
+</style></head><body>
+<canvas id="gl"></canvas>
+<div id="marks"></div>
+<div id="hud">
+ <div class="top">
+  <div class="loc pe"><b id="sysN">Halcyon</b><span id="sec">1.0</span><div id="siteN">Haven station</div><div class="cr" id="crN"></div></div>
+  <nav class="menu"><button data-s="map">Map</button><button data-s="ship">Ship</button><button data-s="skills">Skills<em id="spB"></em></button><button data-s="base">Base</button></nav>
+ </div>
+ <div class="left">
+  <div class="bar" id="bS"><u></u><span>Shield</span></div>
+  <div class="bar" id="bH"><u></u><span>Hull</span></div>
+  <div class="bar" id="bC"><u></u><span>Cargo</span></div>
+  <div id="obj"></div>
+ </div>
+ <div id="tgt" class="pe"><h4 id="tN"></h4><p id="tI"></p><div class="row"><button data-t="go">Approach</button><button data-t="x">Clear</button></div></div>
+ <div id="toasts"></div>
+ <div id="spool"><span id="spT"></span><div><u id="spU"></u></div></div>
+ <button id="ctx"></button>
+ <button id="snd" aria-label="Toggle sound"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9z" fill="currentColor"/><path class="w" d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/><path class="x" d="M17 9l5 6M22 9l-5 6"/></svg></button>
+ <div id="stick" class="pe"><i></i></div>
+ <div id="acts">
+  <button class="ab" data-a="boost" id="aBoost">Boost</button><button class="ab" data-a="salvo" id="aSalvo">Salvo</button><button class="ab" data-a="over" id="aOver">Shield</button>
+  <button class="ab" data-a="hack" id="aHack">Hack</button><button class="ab lg" data-a="mine" id="aMine">Mine</button><button class="ab lg" data-a="fire" id="aFire">Fire</button>
+ </div>
+</div>
+<div id="hit"></div>
+<div id="sheet" class="ov"><div class="sh"><header><h2 id="shT"></h2><button id="shX">Close</button></header><div id="shB"></div></div></div>
+<div id="hack" class="ov"><div class="hk"><div class="row"><h2>Relic breach</h2><span id="hI"></span></div><div class="bar" id="hBar"><u style="background:linear-gradient(90deg,#1fb59a,#5ef0d2)"></u><span>Integrity</span></div><div id="hg"></div><div id="hint"></div><div class="row"><span class="muted">Numbers show steps to the core.</span><button id="hX">Disconnect</button></div></div></div>
+<div id="dead" class="ov"><h2>Hull breached</h2><p class="muted">Cargo lost. Recovering your ship…</p></div>
+<div id="fade"></div>
+<div id="intro" class="ov open"><div class="in">
+ <h1>Void Drift</h1>
+ <p>Fly your own ship through five star systems. Mine asteroids, break into derelict relics, fight raiders, and turn what you gather into a planetary base and a fleet of stronger hulls.</p>
+ <ul>
+  <li><b>Fly</b> with the left stick. Drag the sky to look around, pinch to zoom.</li>
+  <li><b>Map</b> warps you between sites and jumps you to other systems.</li>
+  <li><b>Mine, Fire, Hack</b> pick the nearest target and fly you into range.</li>
+  <li><b>Dock</b> at Haven station or your base to unload ore and build ships.</li>
+  <li><b>Trade</b> at markets: prices differ by system and drift over time.</li>
+ </ul>
+ <div class="row"><button class="act" id="go">Launch</button><button id="reset">New pilot</button></div>
+</div></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+{
+if(!window.THREE){document.querySelector('.in p').textContent='The 3D engine could not load. Check your connection and reopen the page.';throw new Error('THREE missing')}
+const $=s=>document.querySelector(s),V3=THREE.Vector3,PI=Math.PI,rnd=Math.random;
+const clamp=(v,a,b)=>v<a?a:v>b?b:v,lerp=(a,b,t)=>a+(b-a)*t;
+const angD=(a,b)=>{let d=b-a;while(d>PI)d-=2*PI;while(d<-PI)d+=2*PI;return d};
+const fmt=n=>Math.floor(n).toLocaleString();
+function mul(a){return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function hash(s){let h=2166136261;for(const c of String(s))h=Math.imul(h^c.charCodeAt(0),16777619);return h>>>0}
+
+/* ---------- game data ---------- */
+const RES={fer:['Ferrite','#d2ad7f'],cob:['Cobaltine','#5aa9ff'],zyr:['Zyrium','#c172ff'],vst:['Voidstone','#ff4f7b'],sal:['Salvage','#ffb347'],rel:['Relic data','#4fffc4']};
+const SYS=[
+ {n:'Halcyon',sec:1,star:0xffd890,neb:['#2c4d9a','#6a3a9a'],x:16,y:44,links:[1,2],ores:['fer','fer','cob'],th:0,pl:3,belts:2},
+ {n:'Tarsis Reach',sec:.7,star:0xa8cfff,neb:['#1d6a8a','#2a8a7a'],x:40,y:56,links:[0,3],ores:['fer','cob','cob','zyr'],th:1,pl:2,belts:2},
+ {n:'Ashfall',sec:.5,star:0xff9a66,neb:['#8a3a1a','#9a5a2a'],x:36,y:22,links:[0,3,4],ores:['cob','zyr','zyr'],th:2,pl:3,belts:1},
+ {n:'Morrow Drift',sec:.3,star:0xc9a6ff,neb:['#4a2a8a','#8a3aa0'],x:66,y:42,links:[1,2,4],ores:['zyr','zyr','vst'],th:3,pl:2,belts:2},
+ {n:'The Hollow',sec:0,star:0xff5a72,neb:['#8a1a3a','#3a1a6a'],x:84,y:16,links:[2,3],ores:['zyr','vst','vst'],th:4,pl:2,belts:1}];
+const THREAT=['Secure','Low','Moderate','High','Lawless'],ROM=['I','II','III','IV','V'],HACKREQ=[0,0,1,1,3];
+const secCol=s=>s>=.9?'#5ef0d2':s>=.6?'#9fe870':s>=.4?'#ffc65a':s>=.2?'#ff9a5a':'#ff5a6a';
+function sites(si){const s=SYS[si],a=[{t:'gate',n:'Jump gate'}];if(si===0)a.push({t:'station',n:'Haven station'});
+ for(let i=0;i<s.pl;i++)a.push({t:'planet',n:s.n+' '+ROM[i],pi:i});for(let i=0;i<s.belts;i++)a.push({t:'belt',n:'Asteroid belt '+'AB'[i]});
+ a.push({t:'pirate',n:s.th?'Raider den':'Rogue drone nest'});a.push({t:'relic',n:'Derelict relay'});if(si>0)a.push({t:'trade',n:s.n+' trade post'});return a.map((x,i)=>Object.assign(x,{id:si+':'+i}))}
+const CLS={
+ miner:{n:'Burrow',role:'Prospector',hull:110,sh:80,spd:22,dmg:5,rng:50,mine:3,cargo:240,hack:0,col:0xffb347,d:'Wide hold and heavy mining lasers.'},
+ scout:{n:'Wisp',role:'Scout',hull:80,sh:90,spd:36,dmg:7,rng:55,mine:1,cargo:80,hack:4,col:0x5ef0d2,d:'Fast, with a codebreaker suite for relics.'},
+ war:{n:'Lancer',role:'Warden',hull:170,sh:150,spd:26,dmg:15,rng:70,mine:.6,cargo:60,hack:0,col:0xff6b5a,d:'Heavy guns and thick plating.'}};
+const TIERC=[{fer:80},{fer:220,cob:90},{fer:420,cob:220,zyr:90,sal:20},{cob:520,zyr:260,vst:60,sal:60,rel:12},{zyr:720,vst:200,sal:150,rel:35}],CF={miner:1,scout:.8,war:1.25};
+const SK={
+ mining:['Mining','+15% ore yield per level.',{3:'Deep core laser: mine Voidstone'}],
+ gunnery:['Gunnery','+12% weapon damage per level.',{2:'Salvo: fire a homing missile volley'}],
+ shields:['Shield ops','+12% shield capacity per level.',{2:'Overcharge: restore 60% shields at once'}],
+ hacking:['Hacking','+2 breach integrity per level.',{1:'Breach relics in Ashfall and Morrow Drift',2:'Trace: reveal one firewall as a breach starts',3:'Breach relics in The Hollow'}],
+ navigation:['Navigation','+8% speed and faster warp and jump spool per level.',{1:'Boost: afterburner burst'}],
+ engineering:['Engineering','Each level allows one higher ship tier and cuts ship costs 5%.',{1:'Tier II hulls',2:'Tier III hulls',3:'Tier IV hulls',4:'Tier V hulls'}]};
+const MODS={hub:['Command hub','Sets the level cap for every other module.',200],ref:['Refinery','Extracts ore from the planet while you fly, even offline.',150],yard:['Shipyard','Builds ships up to its level in tier.',180],lab:['Research lab','Generates skill points over time.',160],def:['Defense grid','+6% hull and shields on every ship per level.',140]};
+const BASECOST={fer:300,cob:100},MR=42,HR=26;
+function modCost(k,l){const f=[1,2.2,4.5,8,14][l-1],b=MODS[k][2],c={fer:Math.round(b*f)};if(l>=2)c.cob=Math.round(b*.5*f);if(l>=3)c.zyr=Math.round(b*.25*f);if(l>=4){c.vst=Math.round(b*.1*f);c.rel=l*5}return c}
+function shipCost(c,t){const o={};for(const[k,v]of Object.entries(TIERC[t-1]))o[k]=Math.round(v*CF[c]*(1-.05*S.sk.engineering));return o}
+
+/* ---------- save state ---------- */
+const KEY='voiddrift.save.v1';
+const DEF=()=>({v:1,cargo:{},store:{fer:60},sk:{mining:0,gunnery:0,shields:0,hacking:0,navigation:0,engineering:0},sp:1,xp:0,ships:[{c:'miner',t:1}],cur:0,site:'0:1',base:null,hp:null,last:Date.now(),acc:{},st:{},stats:{ore:0,kills:0,hacks:0,trades:0},cr:500});
+function load(){try{const o=JSON.parse(localStorage.getItem(KEY)||'null');if(o&&o.v===1){const d=DEF();return Object.assign(d,o,{sk:Object.assign(d.sk,o.sk),stats:Object.assign(d.stats,o.stats)})}}catch(e){}return DEF()}
+let S=load();
+function save(){S.last=Date.now();try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+let ST;
+function stats(sh){const c=CLS[sh.c],m=1+.4*(sh.t-1),k=S.sk,dg=S.base?S.base.m.def:0;
+ return{hull:c.hull*m*(1+.06*dg),sh:c.sh*m*(1+.12*k.shields)*(1+.06*dg),spd:c.spd*(1+.07*(sh.t-1))*(1+.08*k.navigation),dmg:c.dmg*m*(1+.12*k.gunnery),rng:c.rng*(1+.05*(sh.t-1)),mine:c.mine*m*(1+.15*k.mining),cargo:Math.round(c.cargo*m),hack:c.hack+sh.t-1}}
+function refreshStats(){ST=stats(S.ships[S.cur]);if(!S.hp)S.hp={h:ST.hull,s:ST.sh};S.hp.h=Math.min(S.hp.h,ST.hull);S.hp.s=Math.min(S.hp.s,ST.sh)}
+refreshStats();
+const used=()=>Object.values(S.cargo).reduce((a,b)=>a+b,0);
+function addCargo(k,n){const a=Math.min(n,ST.cargo-used());if(a<=0)return 0;S.cargo[k]=(S.cargo[k]||0)+a;return a}
+function gainXP(n){S.xp+=n;while(S.xp>=100){S.xp-=100;S.sp++;sfx('skill');toast('Skill point earned. Open Skills to train.')}}
+const afford=c=>Object.entries(c).every(([k,v])=>(S.store[k]||0)>=v);
+const pay=c=>{for(const[k,v]of Object.entries(c))S.store[k]-=v};
+function passive(dt){if(!S.base)return;const m=S.base.m,f=dt/60,a=S.acc;
+ const add=(k,v)=>{a[k]=(a[k]||0)+v;const w=Math.floor(a[k]);if(w>0){a[k]-=w;if(k==='sp'){S.sp+=w;toast('Research lab produced a skill point')}else S.store[k]=(S.store[k]||0)+w}};
+ if(m.ref){add('fer',4*m.ref*f);if(m.ref>=2)add('cob',2*m.ref*f);if(m.ref>=3)add('zyr',m.ref*f);if(m.ref>=4)add('vst',.4*m.ref*f)}
+ if(m.lab)add('sp',.04*m.lab*f)}
+
+/* ---------- market ---------- */
+const BASEP={fer:8,cob:20,zyr:55,vst:150,sal:30,rel:120};
+function price(si,k,t=Date.now()){const sy=SYS[si];let m;if(k==='sal')m=1.3-.1*sy.th;else if(k==='rel')m=1.45-.12*sy.th;else m=[1.4,.95,.8,.7][Math.min(3,sy.ores.filter(o=>o===k).length)];
+ const ph=hash(si+k)%1000/1000*PI*2;return Math.max(1,Math.round(BASEP[k]*m*(1+.16*Math.sin(t/600000*PI*2+ph))))}
+const buyP=(si,k)=>Math.ceil(price(si,k)*1.18);
+const trend=(si,k)=>price(si,k)-price(si,k,Date.now()-90000);
+const mkt=()=>docked&&curSite.t!=='trade'?'store':'cargo';
+
+/* ---------- sound (synthesized with Web Audio) ---------- */
+let AC=null,MG=null,NB=null,eng=null,hum=null,muted=false,lastHs=0;try{muted=localStorage.getItem('voiddrift.mute')==='1'}catch(e){}
+function loopNode(type,f,cut){const o=AC.createOscillator();o.type=type;o.frequency.value=f;const fl=AC.createBiquadFilter();fl.type='lowpass';fl.frequency.value=cut;const g=AC.createGain();g.gain.value=0;o.connect(fl);fl.connect(g);g.connect(MG);o.start();return{o,fl,g}}
+function aInit(){if(AC)return;const C=window.AudioContext||window.webkitAudioContext;if(!C)return;try{AC=new C()}catch(e){return}
+ MG=AC.createGain();MG.gain.value=muted?0:.55;const comp=AC.createDynamicsCompressor();MG.connect(comp);comp.connect(AC.destination);
+ NB=AC.createBuffer(1,AC.sampleRate,AC.sampleRate);const d=NB.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=rnd()*2-1;
+ const lp=AC.createBiquadFilter();lp.type='lowpass';lp.frequency.value=300;const ag=AC.createGain();ag.gain.value=.05;lp.connect(ag);ag.connect(MG);
+ for(const f of[55,82.5,110.3]){const o=AC.createOscillator();o.type='sawtooth';o.frequency.value=f;const g=AC.createGain();g.gain.value=.3;const l=AC.createOscillator();l.frequency.value=.05+rnd()*.1;const lg=AC.createGain();lg.gain.value=.25;l.connect(lg);lg.connect(g.gain);o.connect(g);g.connect(lp);o.start();l.start()}
+ eng=loopNode('sawtooth',38,180);hum=loopNode('square',140,900)}
+function tone(type,f0,f1,dur,vol,dl=0){if(!AC||muted)return;const t=AC.currentTime+dl,o=AC.createOscillator(),g=AC.createGain();o.type=type;o.frequency.setValueAtTime(f0,t);o.frequency.exponentialRampToValueAtTime(Math.max(1,f1),t+dur);g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol,t+.008);g.gain.exponentialRampToValueAtTime(.0001,t+dur);o.connect(g);g.connect(MG);o.start(t);o.stop(t+dur+.05)}
+function noise(dur,vol,f0,f1,type='lowpass',dl=0){if(!AC||muted)return;const t=AC.currentTime+dl,n=AC.createBufferSource(),f=AC.createBiquadFilter(),g=AC.createGain();n.buffer=NB;n.loop=true;f.type=type;f.Q.value=type==='bandpass'?2:.7;f.frequency.setValueAtTime(f0,t);f.frequency.exponentialRampToValueAtTime(Math.max(20,f1),t+dur);g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol,t+.01);g.gain.exponentialRampToValueAtTime(.0001,t+dur);n.connect(f);f.connect(g);g.connect(MG);n.start(t);n.stop(t+dur+.05)}
+const att=p=>p?clamp(1-P.pos.distanceTo(p)/450,.08,1):1;
+const SFX={
+ shot:()=>{tone('square',900,240,.09,.07);noise(.06,.08,5000,1500,'highpass')},
+ eshot:p=>tone('sawtooth',340,110,.14,.07*att(p)),
+ boom:(p,s)=>{const v=att(p);noise(.5+s*.3,.45*v,1400,60);tone('sine',110,28,.6,.35*v)},
+ shield:()=>noise(.12,.16,2600,900,'bandpass'),
+ hull:()=>{noise(.2,.3,900,120);tone('square',90,50,.15,.12)},
+ warp:d=>{tone('sawtooth',50,520,d,.06);noise(d,.1,200,4000,'bandpass')},
+ arrive:j=>{noise(j?1.2:.7,j?.4:.25,5000,120);tone('sine',j?240:180,40,j?1:.6,.25)},
+ ui:()=>tone('sine',700,700,.05,.05),
+ coin:()=>{tone('triangle',988,988,.07,.12);tone('triangle',1480,1480,.16,.1,.06)},
+ skill:()=>[523,659,784,1047].forEach((f,i)=>tone('triangle',f,f,.18,.1,i*.08)),
+ probe:()=>tone('square',1250,1250,.04,.04),
+ fw:()=>{tone('sawtooth',220,70,.3,.14);noise(.2,.12,1500,300,'bandpass')},
+ cache:()=>tone('sine',880,1320,.12,.1),
+ win:()=>[392,523,659,784,1047].forEach((f,i)=>tone('square',f,f,.14,.05,i*.07)),
+ fail:()=>[400,300,200].forEach((f,i)=>tone('sawtooth',f,f*.9,.2,.08,i*.12)),
+ missile:()=>{noise(.7,.18,600,3200,'bandpass');tone('sawtooth',200,700,.4,.04)},
+ boost:()=>{noise(.8,.2,200,1800);tone('sine',80,240,.6,.12)},
+ over:()=>{tone('sine',300,1100,.45,.12);tone('sine',450,1650,.45,.06,.05)},
+ dock:()=>{tone('sine',240,90,.35,.18);noise(.25,.15,800,100,'lowpass',.15)}};
+function sfx(n,...a){if(AC&&!muted)SFX[n](...a)}
+
+/* ---------- three.js setup ---------- */
+const gl=$('#gl'),R=new THREE.WebGLRenderer({canvas:gl,antialias:true,powerPreference:'high-performance'});
+R.setPixelRatio(Math.min(devicePixelRatio||1,2));
+const scene=new THREE.Scene(),cam=new THREE.PerspectiveCamera(62,1,.5,7000);scene.add(cam);
+scene.add(new THREE.HemisphereLight(0x9fb4d8,0x1a1420,.6),new THREE.AmbientLight(0x303848,.55));
+const sun=new THREE.DirectionalLight(0xffffff,1.4);sun.position.set(-.55,.45,.7);scene.add(sun);const sunDir=sun.position.clone().normalize();
+function resize(){R.setSize(innerWidth,innerHeight,false);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()}
+addEventListener('resize',resize);resize();
+const glowTex=(()=>{const c=document.createElement('canvas');c.width=c.height=128;const x=c.getContext('2d'),g=x.createRadialGradient(64,64,0,64,64,64);g.addColorStop(0,'rgba(255,255,255,1)');g.addColorStop(.22,'rgba(255,255,255,.55)');g.addColorStop(1,'rgba(255,255,255,0)');x.fillStyle=g;x.fillRect(0,0,128,128);return new THREE.CanvasTexture(c)})();
+const glow=(col,s,op=1)=>{const m=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex,color:col,blending:THREE.AdditiveBlending,transparent:true,depthWrite:false,opacity:op}));m.scale.setScalar(s);return m};
+const sky=new THREE.Mesh(new THREE.SphereGeometry(3200,48,24),new THREE.MeshBasicMaterial({side:THREE.BackSide,depthWrite:false}));scene.add(sky);
+const sunG=glow(0xffffff,1100),sunC=glow(0xffffff,260);scene.add(sunG,sunC);
+function skyTex(sy){const c=document.createElement('canvas');c.width=1024;c.height=512;const x=c.getContext('2d'),r=mul(hash(sy.n));
+ const g=x.createLinearGradient(0,0,0,512);g.addColorStop(0,'#020309');g.addColorStop(.5,'#060a16');g.addColorStop(1,'#020309');x.fillStyle=g;x.fillRect(0,0,1024,512);
+ for(let i=0;i<46;i++){const px=r()*1024,py=140+r()*232,rad=50+r()*170,gg=x.createRadialGradient(px,py,0,px,py,rad);x.globalAlpha=.18+r()*.2;gg.addColorStop(0,sy.neb[i%2]);gg.addColorStop(1,'rgba(0,0,0,0)');x.fillStyle=gg;x.fillRect(px-rad,py-rad,rad*2,rad*2)}
+ x.globalAlpha=1;for(let i=0;i<1600;i++){x.fillStyle=`rgba(255,255,255,${.2+r()*.75})`;const s=r()<.05?1.8:.9;x.fillRect(r()*1024,r()*512,s,s)}
+ return new THREE.CanvasTexture(c)}
+let skySys=-1;
+function setSky(si){const sy=SYS[si];if(sky.material.map)sky.material.map.dispose();sky.material.map=skyTex(sy);sky.material.needsUpdate=true;sun.color.setHex(sy.star);sunG.material.color.setHex(sy.star);skySys=si}
+// space dust for a sense of speed
+const DN=500,dp=new Float32Array(DN*3);for(let i=0;i<DN*3;i++)dp[i]=(rnd()-.5)*200;
+const dg=new THREE.BufferGeometry();dg.setAttribute('position',new THREE.BufferAttribute(dp,3));
+scene.add(new THREE.Points(dg,new THREE.PointsMaterial({color:0xa8d4f0,size:.35,transparent:true,opacity:.7,depthWrite:false})));
+// warp streaks, carried by the camera
+const SN=180,sp=new Float32Array(SN*6);for(let i=0;i<SN;i++){const a=rnd()*PI*2,r=5+rnd()*40,z=-rnd()*320;sp.set([Math.cos(a)*r,Math.sin(a)*r,z,Math.cos(a)*r,Math.sin(a)*r,z-16],i*6)}
+const sg=new THREE.BufferGeometry();sg.setAttribute('position',new THREE.BufferAttribute(sp,3));
+const streaks=new THREE.LineSegments(sg,new THREE.LineBasicMaterial({color:0xd8f0ff,transparent:true,opacity:0,blending:THREE.AdditiveBlending,depthWrite:false}));cam.add(streaks);
+// shared fx parts
+const TRG=new THREE.BoxGeometry(.22,.22,4);TRG.userData.keep=1;
+const trM={};const trMat=c=>{if(!trM[c]){trM[c]=new THREE.MeshBasicMaterial({color:c,blending:THREE.AdditiveBlending,transparent:true,depthWrite:false});trM[c].userData.keep=1}return trM[c]};
+const beam=new THREE.Mesh(new THREE.CylinderGeometry(.16,.16,1,6,1,true),new THREE.MeshBasicMaterial({color:0xffe0a0,blending:THREE.AdditiveBlending,transparent:true,opacity:.85,depthWrite:false}));beam.visible=false;scene.add(beam);
+
+/* ---------- models ---------- */
+const M=(c,e=0,o={})=>new THREE.MeshStandardMaterial(Object.assign({color:c,metalness:.55,roughness:.5,flatShading:true,emissive:e?c:0,emissiveIntensity:e},o));
+function part(g,geo,mat,x,y,z,rx=0,ry=0,rz=0){const m=new THREE.Mesh(geo,mat);m.position.set(x,y,z);m.rotation.set(rx,ry,rz);g.add(m);return m}
+const B=(w,h,d)=>new THREE.BoxGeometry(w,h,d),Cy=(a,b,h,s)=>new THREE.CylinderGeometry(a,b,h,s),Co=(r,h,s)=>new THREE.ConeGeometry(r,h,s);
+function shipMesh(c,t,en){const g=new THREE.Group(),acc=en?0xff3b30:CLS[c].col,H=M(en?0x4a3c40:[0x8d98a5,0x9fa9b4,0xb3b9c2,0xc9c2ae,0xe2d7b5][t-1]),A=M(acc,.8),D=M(0x252b33),gp=[];
+ if(c==='miner'){part(g,B(2.6,1.5,4),H,0,0,0);part(g,Cy(.8,1.3,1.8,6),H,0,0,2.8,PI/2);part(g,B(1.2,.6,1.2),A,0,.95,.6);
+  for(const s of[-1,1]){part(g,Cy(.6,.6,3.8,8),D,s*1.9,-.2,-.3,PI/2);part(g,B(.25,.25,2.6),A,s*1.31,.45,.4);gp.push([s*1.9,-.2,-2.3])}}
+ else if(c==='scout'){part(g,Co(.8,5,6),H,0,0,.7,PI/2);part(g,Cy(.5,.7,1.4,6),D,0,0,-1.9,PI/2);part(g,new THREE.SphereGeometry(.42,10,8),A,0,.42,1);
+  for(const s of[-1,1]){part(g,B(2.8,.12,1.3),H,s*1.5,0,-.9,0,-s*.45);part(g,B(.18,.5,1.2),A,s*2.7,.2,-1.5)}gp.push([0,0,-2.7])}
+ else{part(g,B(1.7,1.1,5.4),H,0,0,0);part(g,Co(.85,2.2,4),H,0,0,3.8,PI/2,0,PI/4);part(g,B(1,.5,1.4),A,0,.75,.6);
+  for(const s of[-1,1]){part(g,B(3.2,.25,2.4),H,s*2.2,0,-.9);part(g,Cy(.18,.18,3.2,6),D,s*1.3,.25,2.2,PI/2);part(g,B(.3,.6,2.4),A,s*3.8,.1,-.9);gp.push([s*.55,0,-2.9])}}
+ if(t>=3)part(g,B(.15,1.3,1.8),A,0,1,-1.2);
+ if(t>=4)for(const s of[-1,1])part(g,B(.2,.2,3),A,s*1.1,-.7,.6);
+ if(t>=5)part(g,new THREE.TorusGeometry(2.4,.12,6,28),A,0,0,-1.8);
+ g.userData.gl=gp.map(p=>{const s=glow(en?0xff5040:0x7fe8ff,2.4);s.position.set(p[0],p[1],p[2]);g.add(s);return s});
+ g.scale.setScalar(1+.08*(t-1));g.rotation.order='YXZ';return g}
+function droneMesh(){const g=new THREE.Group();part(g,new THREE.OctahedronGeometry(1.6),M(0x5a3036,.15),0,0,0);for(const a of[0,1,2,3])part(g,Co(.3,1.6,4),M(0xff3b30,.9),Math.cos(a*PI/2)*1.6,0,Math.sin(a*PI/2)*1.6,0,0,-PI/2+0).rotation.set(0,-a*PI/2,-PI/2);g.add(glow(0xff4030,5,.8));return g}
+function rockMesh(rad,ore,seed){const geo=new THREE.IcosahedronGeometry(1,1),p=geo.attributes.position,k=(seed%1000)/100;
+ for(let i=0;i<p.count;i++){const x=p.getX(i),y=p.getY(i),z=p.getZ(i),f=1+.28*Math.sin(x*3.1+k+y*1.7)*Math.cos(z*2.3+x*.7+k)+.12*Math.sin(y*5+z*4+k);p.setXYZ(i,x*f,y*f*.85,z*f)}
+ geo.computeVertexNormals();const col=new THREE.Color(0x6a625a).lerp(new THREE.Color(RES[ore][1]),.42);
+ const m=new THREE.Mesh(geo,M(col.getHex(),0,{metalness:.2,roughness:.85,emissive:RES[ore][1],emissiveIntensity:.12}));m.scale.setScalar(rad);m.rotation.set(seed%7,seed%5,0);return m}
+const PAL=[['#c9875a','#7a4a2e','#efc79a'],['#3f78b5','#1f3f6a','#bfe0ff'],['#6f8f52','#3d5a32','#d9caa0'],['#aeb6c6','#68728a','#f1f4ff'],['#b0442e','#4a1612','#ffab70'],['#8c6ab8','#3e2f70','#dccaff']];
+function makePlanet(seed,rad){const r=mul(seed),p=PAL[Math.floor(r()*PAL.length)],c=document.createElement('canvas');c.width=512;c.height=256;const x=c.getContext('2d');x.fillStyle=p[0];x.fillRect(0,0,512,256);
+ for(let i=0;i<26;i++){const y=r()*256,h=4+r()*26;x.globalAlpha=.25+r()*.4;x.fillStyle=p[i%3];x.beginPath();x.moveTo(0,y);for(let X=0;X<=512;X+=16)x.lineTo(X,y+Math.sin(X/40.74+i)*h*.4);for(let X=512;X>=0;X-=16)x.lineTo(X,y+h+Math.sin(X/40.74+i*2)*h*.4);x.fill()}
+ for(let i=0;i<60;i++){x.globalAlpha=.15+r()*.25;x.fillStyle=p[1+(i%2)];x.beginPath();x.ellipse(r()*512,r()*256,4+r()*30,2+r()*12,0,0,7);x.fill()}
+ const g=new THREE.Group(),m=new THREE.Mesh(new THREE.SphereGeometry(rad,48,32),new THREE.MeshStandardMaterial({map:new THREE.CanvasTexture(c),roughness:1,metalness:0}));
+ m.rotation.z=.3;g.add(m);const a=glow(p[2],rad*2.7,.45);g.add(a);g.userData.spin=m;return g}
+function stationMesh(ac=0x5ef0d2){const g=new THREE.Group(),H=M(0xa9b3bf),A=M(ac,.9),D=M(0x2a3038);
+ part(g,new THREE.TorusGeometry(34,3,8,40),H,0,0,0,PI/2);part(g,Cy(6,8,26,10),H,0,0,0);part(g,Cy(2,2,40,6),D,0,-24,0);
+ for(let i=0;i<4;i++)part(g,B(1.6,1.6,68),D,0,0,0,0,i*PI/4);part(g,new THREE.TorusGeometry(34,.5,4,40),A,0,1.8,0,PI/2);
+ for(let i=0;i<8;i++){const s=glow(ac,6);s.position.set(Math.cos(i*PI/4)*34,3,Math.sin(i*PI/4)*34);g.add(s)}g.userData.spin=g;return g}
+function gateMesh(col){const g=new THREE.Group();part(g,new THREE.TorusGeometry(40,3.4,8,48),M(0x8f99a6),0,0,0);
+ const d=new THREE.Mesh(new THREE.CircleGeometry(37,48),new THREE.MeshBasicMaterial({color:col,transparent:true,opacity:.22,blending:THREE.AdditiveBlending,side:THREE.DoubleSide,depthWrite:false}));g.add(d);g.userData.disc=d;
+ for(let i=0;i<6;i++){part(g,B(5,8,7),M(0x4a525c),Math.cos(i*PI/3)*42,Math.sin(i*PI/3)*42,0,0,0,i*PI/3);const s=glow(col,9);s.position.set(Math.cos(i*PI/3)*44,Math.sin(i*PI/3)*44,3);g.add(s)}return g}
+function denMesh(){const g=new THREE.Group(),D=M(0x3a3236),A=M(0xff3b30,.9);part(g,new THREE.DodecahedronGeometry(16,0),D,0,0,0);
+ for(let i=0;i<9;i++){const a=i*2.4,b=(i%3-1)*.7;const s=part(g,Co(3,26,5),D,Math.cos(a)*14,b*14,Math.sin(a)*14);s.lookAt(Math.cos(a)*40,b*40,Math.sin(a)*40);s.rotateX(PI/2)}
+ for(let i=0;i<5;i++){const s=glow(0xff3b30,10);s.position.set((rnd()-.5)*30,(rnd()-.5)*20,(rnd()-.5)*30);g.add(s)}part(g,new THREE.TorusGeometry(22,.6,4,30),A,0,0,0,PI/2);return g}
+function derelictMesh(){const g=new THREE.Group(),D=M(0x4a4f56,0,{roughness:.9}),A=M(0x4fffc4,.6);
+ part(g,new THREE.TorusGeometry(30,4,6,24,PI*1.3),D,0,0,0,.4,.2,0);part(g,B(14,10,40),D,8,-4,0,.2,.6,.1);part(g,B(6,6,22),D,-20,8,10,.9,.1,.5);part(g,Cy(3,5,30,6),D,12,10,-12,1,0,.6);
+ for(let i=0;i<4;i++){const s=glow(0x4fffc4,7,.7);s.position.set((rnd()-.5)*40,(rnd()-.5)*20,(rnd()-.5)*30);g.add(s)}part(g,B(.6,.6,30),A,0,-6,-6,.3,.4,0);return g}
+function canMesh(){const g=new THREE.Group();part(g,Cy(1.2,1.2,2.6,8),M(0x4a5560),0,0,0);part(g,new THREE.TorusGeometry(1.3,.18,4,16),M(0x4fffc4,1),0,0,0,PI/2);g.add(glow(0x4fffc4,7,.75));return g}
+function baseMesh(){const g=new THREE.Group(),m=S.base.m,H=M(0x9aa4b0),A=M(0x5ef0d2,.9),D=M(0x2a3038);
+ part(g,Cy(14,16,6,8),H,0,0,0);part(g,new THREE.SphereGeometry(9,16,8,0,PI*2,0,PI/2),M(0x6e8094,0,{metalness:.3}),0,3,0);part(g,new THREE.TorusGeometry(22,1.2,6,32),A,0,0,0,PI/2);
+ for(let i=0;i<4;i++)part(g,B(1.2,1.2,44),D,0,0,0,0,i*PI/4);part(g,Cy(.4,.4,6+m.hub*4,4),D,0,10+m.hub*2,0);
+ const tip=glow(0x5ef0d2,4+m.hub);tip.position.y=13+m.hub*4;g.add(tip);
+ for(let i=0;i<m.ref;i++){const a=i/5*PI*2+.3;part(g,Cy(2,2.6,10+i*2,6),M(0xb08a5a),Math.cos(a)*30,2+i,Math.sin(a)*30)}
+ if(m.yard)for(let i=0;i<=m.yard;i++){part(g,B(1,14,1),H,-38,0,-12+i*24/m.yard);part(g,B(1,14,1),H,-50,0,-12+i*24/m.yard)}
+ if(m.yard){part(g,B(13,1,26),D,-44,7,0);part(g,B(13,1,26),D,-44,-7,0)}
+ if(m.lab){part(g,new THREE.SphereGeometry(3+m.lab*.8,12,8,0,PI*2,0,PI/2),M(0xdfe8f0),0,9,-34,-PI/2.6);part(g,Cy(.5,.8,8,5),D,0,4,-34)}
+ for(let i=0;i<m.def;i++){const a=i/5*PI*2+1;part(g,B(2.6,1.6,2.6),D,Math.cos(a)*22,2.2,Math.sin(a)*22);part(g,Cy(.3,.3,3,5),A,Math.cos(a)*22,3,Math.sin(a)*22+1.6,PI/2)}
+ return g}
+
+/* ---------- world ---------- */
+const world=new THREE.Group();scene.add(world);
+let ents=[],fx=[],mis=[],target=null,firing=false,mining=false,auto=null,warp=null,dead=false,docked=false,started=false,sheet=null,hacking=null,curSite=null,planetCol=null,fovT=62;
+const P={pos:new V3(),vel:new V3(),yaw:0,roll:0,boost:0,lastHit:0,cd:{fire:0,boost:0,salvo:0,over:0},side:1};
+const CDMAX={boost:12,salvo:14,over:25};
+let camYaw=0,camP=.3,camD=24,lastDrag=0,shipObj=null;
+const tv=new V3(),tv2=new V3(),tv3=new V3(),tv4=new V3(),UP=new V3(0,1,0);
+const now=()=>performance.now()/1000;
+function setShip(){if(shipObj){scene.remove(shipObj);disp(shipObj)}const s=S.ships[S.cur];shipObj=shipMesh(s.c,s.t,false);scene.add(shipObj)}
+function disp(o){o.traverse(n=>{if(n.geometry&&!n.geometry.userData.keep)n.geometry.dispose();for(const m of n.material?[].concat(n.material):[]){if(m.userData.keep)continue;if(m.map&&m.map!==glowTex)m.map.dispose();m.dispose()}})}
+function clearWorld(){for(const e of ents)e.el&&e.el.remove();ents=[];fx=[];mis=[];for(const c of[...world.children]){world.remove(c);disp(c)}planetCol=null}
+function reg(e){e.obj.userData.e=e;if(!e.obj.parent)world.add(e.obj);ents.push(e);mark(e);return e}
+function removeEnt(e){const i=ents.indexOf(e);if(i<0)return;ents.splice(i,1);world.remove(e.obj);disp(e.obj);e.el&&e.el.remove();if(target===e)select(null);if(auto&&auto.e===e)auto=null}
+function addEnemy(pos,th,pas){const drone=th===0,g=drone?droneMesh():shipMesh(th>=3?'war':'scout',Math.min(5,th+1),true);g.position.copy(pos);
+ const hp=drone?40:70+60*th;return reg({k:'enemy',obj:g,r:4,n:drone?'Rogue drone':['','Raider','Raider gunship','Corsair','Hollow reaver'][th],hp,max:hp,dmg:drone?2.5:4+3.2*th,rng:drone?40:55+th*5,spd:drone?20:22+th*2,cd:1+rnd(),vel:new V3(),agg:false,pas,th,drone,side:rnd()<.5?-1:1})}
+function home(){return S.base?S.base.site:'0:1'}
+function spawnBase(){const old=ents.find(e=>e.k==='base');if(old)removeEnt(old);if(!S.base||S.base.site!==S.site)return;const b=baseMesh();b.position.set(50,0,120);reg({k:'base',obj:b,r:24,n:'Your base'})}
+
+function loadSite(id){
+ clearWorld();let[si,ii]=id.split(':').map(Number);if(!SYS[si]||!sites(si)[ii]){si=0;ii=1;id='0:1'}
+ const sy=SYS[si],site=sites(si)[ii],r=mul(hash(id)),t=Date.now();
+ if(si!==skySys)setSky(si);
+ S.site=id;S.sys=si;curSite=site;P.pos.set(0,0,0);P.vel.set(0,0,0);P.yaw=0;camYaw=0;select(null);firing=mining=false;auto=null;
+ const st=S.st[id]||(S.st[id]={});
+ if(site.t!=='planet'){const p=makePlanet(hash(si+':p0'),420);p.position.set(-1100,-260,1900);world.add(p)}
+ if(site.t==='gate'){const g=gateMesh(sy.star);g.position.set(0,0,150);reg({k:'gate',obj:g,r:40,n:'Jump gate'})}
+ else if(site.t==='station'){const s=stationMesh();s.position.set(0,-6,140);reg({k:'dock',obj:s,r:36,n:'Haven station'})}
+ else if(site.t==='trade'){const s=stationMesh(0xffc65a);s.position.set(0,-6,140);reg({k:'dock',obj:s,r:36,n:site.n})}
+ else if(site.t==='planet'){const p=makePlanet(hash(si+':p'+site.pi),280);p.position.set(-170,-90,720);world.add(p);planetCol={c:p.position,r:285};
+  const mo=makePlanet(hash(si+':m'+site.pi),40);mo.position.set(330,90,980);world.add(mo);spawnBase()}
+ else if(site.t==='belt'){const n=12+Math.floor(r()*8),fresh=!st.rocks||t-(st.at||0)>600000;if(fresh){st.rocks=[];st.at=t}const L=[];
+  for(let i=0;i<n;i++){const a=r()*PI*2,d=45+r()*210,ore=sy.ores[Math.floor(r()*sy.ores.length)],rad=2.5+r()*6,max=Math.round(rad*22*(1+sy.th*.25));if(fresh)st.rocks[i]=max;
+   L.push({pos:new V3(Math.sin(a)*d,(r()-.5)*24,Math.cos(a)*d+70),ore,rad,max,i})}
+  for(const q of L){const amt=st.rocks[q.i];if(!(amt>0))continue;const m=rockMesh(q.rad,q.ore,hash(id+q.i));m.position.copy(q.pos);const sc=.35+.65*amt/q.max;m.scale.setScalar(q.rad*sc);
+   reg({k:'rock',obj:m,r:q.rad*sc,r0:q.rad,ore:q.ore,amt,max:q.max,i:q.i,n:RES[q.ore][0],spin:(r()-.5)*.3})}
+  if(sy.th>=1&&rnd()<.2+sy.th*.12){for(let k=0;k<1+(sy.th>=3);k++)addEnemy(new V3((rnd()-.5)*200,0,260+rnd()*60),sy.th,true);toast('Raiders on scan nearby')}}
+ else if(site.t==='pirate'){const d=denMesh();d.position.set(0,0,280);world.add(d);
+  if(st.cl&&t-st.cl<180000)toast(`The ${site.n.toLowerCase()} is quiet. Hostiles regroup in ${Math.ceil((180000-(t-st.cl))/1000)}s`);
+  else for(let k=0;k<3+sy.th;k++)addEnemy(new V3((r()-.5)*140,(r()-.5)*20,200+r()*90),sy.th,false)}
+ else if(site.t==='relic'){const d=derelictMesh();d.position.set(20,-10,200);world.add(d);
+  if(!st.cans||t-(st.ct||0)>300000){st.cans=[0,0,0,0];st.ct=t}
+  for(let i=0;i<4;i++){const a=r()*PI*2,dd=40+r()*50,pos=new V3(Math.sin(a)*dd+20,(r()-.5)*16,Math.cos(a)*dd+170);if(st.cans[i])continue;const c=canMesh();c.position.copy(pos);reg({k:'can',obj:c,r:2,i,n:'Relic can'})}
+  if(sy.th>=2&&st.cans.some(x=>!x))for(let k=0;k<sy.th-1;k++)addEnemy(new V3((rnd()-.5)*80,0,240),sy.th,true)}
+ $('#sysN').textContent=sy.n;const sc=$('#sec');sc.textContent=sy.sec.toFixed(1);sc.style.background=secCol(sy.sec);$('#siteN').textContent=site.n;
+ ctxTick();save()}
+
+/* ---------- markers & targeting ---------- */
+function mark(e){const d=document.createElement('div');d.className='mk '+e.k;d.innerHTML='<i></i><span></span>'+(e.k==='enemy'?'<b><u></u></b>':'');
+ if(e.k==='rock')d.style.setProperty('--c',RES[e.ore][1]);d.addEventListener('pointerdown',ev=>{ev.stopPropagation();select(e)});$('#marks').append(d);e.el=d;e.lab=d.querySelector('span');e.hpU=d.querySelector('u')}
+function select(e){if(target&&target.el)target.el.classList.remove('tg');target=e;if(e&&e.el)e.el.classList.add('tg');$('#tgt').style.display=e?'block':'none'}
+function nearest(k,max){let b=null,bd=max;for(const e of ents)if(e.k===k){const d=P.pos.distanceTo(e.obj.position);if(d<bd){bd=d;b=e}}return b}
+let mkF=0;
+function updMarks(){const w=innerWidth,h=innerHeight,txt=(mkF++%8)===0;
+ for(const e of ents){if(!e.el)continue;const d=P.pos.distanceTo(e.obj.position);let show=!(e.k==='rock'&&d>90&&e!==target);
+  if(show){tv.copy(e.obj.position).project(cam);if(tv.z>1||Math.abs(tv.x)>1.1||Math.abs(tv.y)>1.1)show=false}
+  if(!show){if(!e.el.hidden)e.el.hidden=true;continue}
+  e.el.hidden=false;e.el.style.transform=`translate3d(${(tv.x+1)/2*w}px,${(1-tv.y)/2*h}px,0)`;
+  if(txt)e.lab.textContent=(e.k==='rock'?`${e.n} ${fmt(e.amt)}`:e.n)+` · ${Math.round(d)} m`;if(e.hpU)e.hpU.style.width=e.hp/e.max*100+'%'}}
+
+/* ---------- fx ---------- */
+function tracer(a,b,col){const m=new THREE.Mesh(TRG,trMat(col));m.position.copy(a);world.add(m);fx.push({o:m,a:a.clone(),b:b.clone(),t:0,d:.16,k:'tr'})}
+function boom(p,s){sfx('boom',p,s);for(const[c,k]of[[0xff8a3a,1],[0xffffff,.5]]){const g=glow(c,s*4*k);g.position.copy(p);world.add(g);fx.push({o:g,t:0,d:.75,s:s*4*k,k:'bm'})}}
+function beamTo(p){tv.set(Math.sin(P.yaw),0,Math.cos(P.yaw)).multiplyScalar(2.5).add(P.pos);tv2.copy(p).sub(tv);const L=tv2.length();beam.position.copy(tv).addScaledVector(tv2,.5);beam.scale.set(1,L,1);beam.quaternion.setFromUnitVectors(UP,tv2.normalize());beam.visible=true}
+function runFx(dt){for(let i=fx.length-1;i>=0;i--){const f=fx[i];f.t+=dt;const k=f.t/f.d;
+  if(k>=1){world.remove(f.o);if(f.k==='bm')disp(f.o);fx.splice(i,1);continue}
+  if(f.k==='tr'){f.o.position.lerpVectors(f.a,f.b,k);f.o.lookAt(f.b)}else{f.o.scale.setScalar(f.s*(1+k*2.5));f.o.material.opacity=1-k}}}
+const hitEl=$('#hit');let hitT=0;
+function hurt(d){if(dead||!started)return;P.lastHit=now();S.hp.s-=d;if(S.hp.s<0){S.hp.h+=S.hp.s;S.hp.s=0;hitEl.style.opacity=.8;clearTimeout(hitT);hitT=setTimeout(()=>hitEl.style.opacity=0,180)}{const tt=performance.now();if(tt-lastHs>120){lastHs=tt;sfx(S.hp.s>0?'shield':'hull')}}if(S.hp.h<=0)die()}
+function hitE(e,d){if(!ents.includes(e))return;e.hp-=d;for(const o of ents)if(o.k==='enemy'&&o.obj.position.distanceTo(e.obj.position)<220)o.agg=true;if(e.hp<=0)kill(e)}
+function kill(e){boom(e.obj.position,e.th>=3?2.2:1.5);removeEnt(e);const s=Math.round((3+e.th*4)*(.7+rnd()*.6));const got=addCargo('sal',s),bty=10+e.th*15;S.cr+=bty;gainXP(15+e.th*12);S.stats.kills++;
+ toast(`${e.n} destroyed · +${bty} cr bounty`+(got?` · +${fmt(got)} Salvage`:''));
+ if(curSite.t==='pirate'&&!ents.some(x=>x.k==='enemy')){S.st[S.site].cl=Date.now();const ore=SYS[S.sys].ores[0],n=addCargo(ore,20+e.th*15);toast(`Den cleared · +${fmt(n)} ${RES[ore][0]} from the stash`);gainXP(20)}save()}
+function die(){dead=true;warp=null;firing=mining=false;auto=null;boom(P.pos,3);shipObj.visible=false;S.cargo={};$('#dead').classList.add('open');$('#spool').style.display='none';streaks.material.opacity=0;fovT=62;refreshButtons();
+ setTimeout(()=>{dead=false;$('#dead').classList.remove('open');shipObj.visible=true;S.hp={h:ST.hull,s:ST.sh};loadSite(home());toast('Ship restored at '+(S.base?'your base':'Haven station'))},2800)}
+
+/* ---------- warp & jump ---------- */
+function go(site,jumpSys){if(warp||dead)return;closeSheet();const jump=jumpSys!==undefined&&jumpSys!==S.sys;
+ if(!jump&&site===S.site){toast('You are already here');return}
+ warp={to:site,jump,t:0,sp:(jump?4:2.4)*(1-.08*S.sk.navigation),done:false};firing=mining=false;auto=null;refreshButtons();
+ const dn=jump?SYS[jumpSys].n:sites(S.sys).find(x=>x.id===site).n;$('#spT').textContent=(jump?'Jump drive spooling · ':'Warping to ')+dn;$('#spool').style.display='block';sfx('warp',warp.sp)}
+function flash(){const f=$('#fade');f.style.transition='none';f.style.opacity=warp.jump?.9:.45;requestAnimationFrame(()=>requestAnimationFrame(()=>{f.style.transition='opacity .8s';f.style.opacity=0}))}
+
+/* ---------- abilities ---------- */
+function act(a){if(!started||dead||sheet||hacking)return;
+ if(a==='fire'){firing=!firing;if(firing&&(!target||target.k!=='enemy')){const n=nearest('enemy',700);if(n)select(n);else{firing=false;toast('No hostiles on scan')}}}
+ else if(a==='mine'){mining=!mining;if(mining){if(!target||target.k!=='rock'){const n=nearest('rock',500);if(n)select(n);else{mining=false;toast('No asteroids here. Warp to a belt from the Map.')}}if(mining&&used()>=ST.cargo-.01){mining=false;toast('Cargo hold full. Dock to unload.')}}}
+ else if(a==='hack'){const t=target&&target.k==='can'?target:nearest('can',700);if(!t)toast('No relic cans here. Warp to a derelict relay.');else{select(t);const req=HACKREQ[SYS[S.sys].th];if(S.sk.hacking<req)toast(`Relics here need Hacking ${req}`);else if(P.pos.distanceTo(t.obj.position)>HR)auto={e:t,r:HR*.7,then:'hack'};else startHack(t)}}
+ else if(a==='boost'){if(S.sk.navigation<1)toast('Train Navigation 1 to unlock Boost');else if(P.cd.boost<=0){P.boost=3;sfx('boost');P.cd.boost=CDMAX.boost}}
+ else if(a==='salvo'){if(S.sk.gunnery<2)toast('Train Gunnery 2 to unlock Salvo');else if(P.cd.salvo<=0){const t=target&&target.k==='enemy'?target:nearest('enemy',ST.rng*1.4);
+  if(!t||P.pos.distanceTo(t.obj.position)>ST.rng*1.4)toast('No hostile in missile range');else{select(t);P.cd.salvo=CDMAX.salvo;sfx('missile');for(let i=0;i<3;i++){const o=glow(0xffb347,3);o.position.copy(P.pos).add(tv.set((i-1)*2,1,0));world.add(o);mis.push({o,v:new V3((i-1)*14,10,0).add(tv2.set(Math.sin(P.yaw),0,Math.cos(P.yaw)).multiplyScalar(30)),tg:t,life:5,dmg:ST.dmg*2.6})}}}}
+ else if(a==='over'){if(S.sk.shields<2)toast('Train Shield ops 2 to unlock Overcharge');else if(P.cd.over<=0){P.cd.over=CDMAX.over;sfx('over');S.hp.s=Math.min(ST.sh,S.hp.s+ST.sh*.6);toast('Shields overcharged')}}
+ refreshButtons()}
+function refreshButtons(){$('#aFire').classList.toggle('on',firing);$('#aMine').classList.toggle('on',mining);$('#aBoost').classList.toggle('lk',S.sk.navigation<1);$('#aSalvo').classList.toggle('lk',S.sk.gunnery<2);$('#aOver').classList.toggle('lk',S.sk.shields<2);
+ const b=$('#spB');b.textContent=S.sp;b.style.display=S.sp>0?'block':'none';$('#obj').innerHTML=objective()}
+function objective(){const st=S.stats,mt=Math.max(...S.ships.map(s=>s.t));
+ if(st.ore<60&&!S.base)return'<b>Next:</b> open Map, warp to an asteroid belt and tap Mine.';
+ if(!S.base)return afford(BASECOST)?'<b>Next:</b> warp to a planet and establish your base.':'<b>Next:</b> gather 300 Ferrite and 100 Cobaltine, then dock to store it.';
+ if(!S.base.m.yard)return'<b>Next:</b> add a Shipyard module from the Base menu.';
+ if(st.kills<3)return'<b>Next:</b> build a Lancer and clear a raider den.';
+ if(st.hacks<1)return'<b>Next:</b> hack a relic can at a derelict relay.';
+ if(!st.trades)return'<b>Next:</b> sell cargo at a market. Ores pay most where they are scarce.';
+ if(mt<3)return'<b>Next:</b> train Engineering and build a tier III hull.';
+ return'<b>Next:</b> push into The Hollow for Voidstone and deep relics.'}
+
+/* ---------- hacking minigame ---------- */
+const md=(a,b)=>Math.abs(a%5-b%5)+Math.abs((a/5|0)-(b/5|0));
+function startHack(e){const th=SYS[S.sys].th;firing=mining=false;auto=null;const cells=Array.from({length:25},()=>({t:'e',r:0}));
+ const edge=[];for(let i=0;i<25;i++){const x=i%5,y=i/5|0;if(!x||!y||x===4||y===4)edge.push(i)}
+ const s0=edge[rnd()*edge.length|0];let core;do core=rnd()*25|0;while(md(core,s0)<4);cells[core].t='core';
+ const free=()=>{let i;do i=rnd()*25|0;while(i===s0||cells[i].t!=='e');return i};
+ for(let k=0;k<4+th;k++)cells[free()].t='fw';for(let k=0;k<2;k++)cells[free()].t='cache';cells[s0].r=1;
+ if(S.sk.hacking>=2){const f=cells.map((c,i)=>c.t==='fw'?i:-1).filter(i=>i>=0);const i=f[rnd()*f.length|0];cells[i].r=1;cells[i].tr=1}
+ const max=10+2*S.sk.hacking+ST.hack;hacking={e,cells,core,th,integ:max,max,bonus:0,end:0,msg:'Tap a glowing cell next to an open one. Each probe costs 1 integrity; firewalls cost more.'};
+ $('#hack').classList.add('open');rHack();refreshButtons()}
+function avail(i){const H=hacking,c=H.cells[i];if(c.r)return false;const x=i%5,y=i/5|0;return[[1,0],[-1,0],[0,1],[0,-1]].some(([dx,dy])=>{const X=x+dx,Y=y+dy;if(X<0||Y<0||X>4||Y>4)return false;const n=H.cells[Y*5+X];return n.r&&!n.tr})}
+function rHack(){const H=hacking;$('#hBar u').style.width=Math.max(0,H.integ/H.max*100)+'%';$('#hBar span').textContent=`Integrity ${Math.max(0,H.integ)} / ${H.max}`;$('#hI').textContent=THREAT[H.th]+' security';
+ $('#hg').innerHTML=H.cells.map((c,i)=>{if(c.r){const cl=c.t==='e'?'o':c.t;const tx=c.t==='fw'?'FW':c.t==='core'?'Core':c.t==='cache'?'+'+md(i,H.core):md(i,H.core);return`<button class="${cl}" data-i="${i}" disabled>${tx}</button>`}
+  return`<button class="${!H.end&&avail(i)?'a':''}" data-i="${i}" ${H.end||!avail(i)?'disabled':''} aria-label="Probe cell"></button>`}).join('');
+ $('#hint').textContent=H.msg;$('#hX').textContent=H.end?'Continue':'Disconnect'}
+$('#hg').addEventListener('click',ev=>{const b=ev.target.closest('[data-i]');const H=hacking;if(!b||!H||H.end)return;const i=+b.dataset.i;if(!avail(i))return;const c=H.cells[i];c.r=1;H.integ--;
+ if(c.t==='fw'){H.integ-=2+H.th;H.msg=`Firewall hit: −${3+H.th} integrity.`}else if(c.t==='cache'){H.bonus+=1+H.th;H.msg=`Data cache found: +${1+H.th} relic data on success.`}else if(c.t==='core'){H.end=1}else H.msg=`${md(i,H.core)} steps from the core.`;
+ if(H.end===1){const th=H.th,rel=2+th*2+H.bonus,ore=SYS[S.sys].ores[rnd()*SYS[S.sys].ores.length|0],oa=Math.round(10+rnd()*20*(1+th));const gr=addCargo('rel',rel),go2=addCargo(ore,oa);gainXP(50+25*th);S.stats.hacks++;
+  let m=`Core breached. +${fmt(gr)} Relic data, +${fmt(go2)} ${RES[ore][0]}.`;if(rnd()<.25){S.sp++;m+=' A fragment taught you a skill point.'}H.msg=m;doneCan(H.e)}
+ else if(H.integ<=0){H.end=2;H.msg='Integrity lost. The can’s cache burned out.';doneCan(H.e)}
+ sfx(H.end===1?'win':H.end===2?'fail':c.t==='fw'?'fw':c.t==='cache'?'cache':'probe');rHack()});
+function doneCan(e){const st=S.st[S.site];if(st&&st.cans)st.cans[e.i]=1;removeEnt(e);save()}
+$('#hX').addEventListener('click',()=>{$('#hack').classList.remove('open');hacking=null;refreshButtons()});
+
+/* ---------- context action, docking, base ---------- */
+const ctxB=$('#ctx');let ctxMode='';
+function ctxTick(){if(!curSite)return;let m='',t='';const s=curSite,d=ents.find(e=>e.k==='dock'||e.k==='base');
+ if(d&&P.pos.distanceTo(d.obj.position)<260){m='dock';t='Dock at '+(d.k==='base'?'your base':d.n)}
+ else if(s.t==='planet'&&!S.base){m='est';t='Establish base here'}else if(s.t==='gate'){m='map';t='Open star map'}
+ ctxMode=m;ctxB.textContent=t;ctxB.style.display=m&&!warp&&!dead?'block':'none'}
+ctxB.addEventListener('click',()=>{if(ctxMode==='dock')dock();else if(ctxMode==='est')establish();else if(ctxMode==='map')openSheet('map')});
+function dock(){const tp=curSite.t==='trade',moved={};if(!tp){for(const[k,v]of Object.entries(S.cargo)){const n=Math.floor(v);if(n>0){S.store[k]=(S.store[k]||0)+n;moved[k]=n}}S.cargo={}}sfx('dock');
+ S.hp={h:ST.hull,s:ST.sh};docked=true;firing=mining=false;auto=null;refreshButtons();const l=Object.entries(moved).map(([k,n])=>`${fmt(n)} ${RES[k][0]}`).join(', ');
+ toast(tp?'Docked at '+curSite.n+'. Cargo stays in your hold for trading.':l?'Unloaded '+l:'Docked. Ship repaired.');openSheet(tp?'market':'ship');save()}
+function establish(){if(S.base||curSite.t!=='planet')return;if(!afford(BASECOST)){openSheet('base');toast('Not enough materials in storage');return}
+ sfx('dock');pay(BASECOST);S.base={site:S.site,n:curSite.n,m:{hub:1,ref:0,yard:0,lab:0,def:0}};refreshStats();spawnBase();toast(`Base established at ${curSite.n}`);ctxTick();refreshButtons();save()}
+const dockYard=()=>!docked||curSite.t==='trade'?0:curSite.t==='station'?1:S.base?S.base.m.yard:0;
+
+/* ---------- sheets ---------- */
+const shEl=$('#sheet'),shB=$('#shB');let msel=null;
+function openSheet(n){if(!started||dead||hacking)return;sfx('ui');sheet=n;if(n==='map')msel=S.sys;shEl.classList.add('open');render()}
+function closeSheet(){if(!sheet)return;sheet=null;shEl.classList.remove('open');if(docked){docked=false;toast('Undocked')}save();refreshButtons()}
+function render(){$('#shT').textContent={map:'Star map',ship:docked?'Docked · '+(curSite.t==='station'?'Haven station':'your base'):'Ship and cargo',skills:'Skills',base:'Base',market:'Market · '+SYS[S.sys].n}[sheet];
+ const y=shB.scrollTop;shB.innerHTML={map:rMap,ship:rShip,skills:rSkills,base:rBase,market:rMarket}[sheet]();shB.scrollTop=y}
+const dot=k=>`<i class="dot" style="background:${RES[k][1]}"></i>`;
+const costH=c=>'<div class="cost">'+Object.entries(c).map(([k,v])=>`<span class="${(S.store[k]||0)>=v?'':'no'}">${dot(k)}${fmt(v)} ${RES[k][0]}</span>`).join('')+'</div>';
+const resH=(o,empty)=>{const e=Object.entries(o).filter(([,v])=>Math.floor(v)>0);return e.length?'<div class="res">'+e.map(([k,v])=>`<div><span>${dot(k)}${RES[k][0]}</span><b>${fmt(v)}</b></div>`).join('')+'</div>':`<p class="muted">${empty}</p>`};
+const pips=(n,m=5)=>'<span class="pips">'+Array.from({length:m},(_,i)=>`<i class="${i<n?'f':''}"></i>`).join('')+'</span>';
+function rMap(){const L=[];SYS.forEach((s,i)=>s.links.forEach(j=>{if(j>i)L.push(`<line x1="${s.x}" y1="${s.y}" x2="${SYS[j].x}" y2="${SYS[j].y}" stroke="rgba(140,220,255,.35)" stroke-width=".4"/>`)}));
+ let h=`<svg class="smap" viewBox="0 0 100 64">${L.join('')}${SYS.map((s,i)=>`<g data-a="sel:${i}"><circle cx="${s.x}" cy="${s.y}" r="7" fill="transparent"/>${i===S.sys?`<circle cx="${s.x}" cy="${s.y}" r="4.4" fill="none" stroke="#5ef0d2" stroke-width=".5"/>`:''}${i===msel?`<circle cx="${s.x}" cy="${s.y}" r="5.6" fill="none" stroke="#fff" stroke-width=".3" stroke-dasharray="1 1"/>`:''}<circle cx="${s.x}" cy="${s.y}" r="2.4" fill="#${s.star.toString(16)}"/><text x="${s.x}" y="${s.y+8}" text-anchor="middle">${s.n}</text><text x="${s.x}" y="${s.y-5.2}" text-anchor="middle" style="fill:${secCol(s.sec)}">${s.sec.toFixed(1)}</text></g>`).join('')}</svg>`;
+ const m=SYS[msel],adj=SYS[S.sys].links.includes(msel);
+ h+=`<div class="card" style="margin-top:10px"><div class="row"><div><h3>${m.n}</h3><div class="muted">${THREAT[m.th]} threat · ores: ${[...new Set(m.ores)].map(k=>dot(k)+RES[k][0]).join(', ')}${S.base&&+S.base.site.split(':')[0]===msel?' · your base':''}</div></div>`+
+  (msel===S.sys?'<span class="muted">You are here</span>':adj?`<button class="act" data-a="jump:${msel}">Jump · ${(4*(1-.08*S.sk.navigation)).toFixed(1)}s</button>`:`<span class="muted">No direct route. Jump via ${m.links.filter(j=>SYS[S.sys].links.includes(j)).map(j=>SYS[j].n).join(' or ')||'another system'}.</span>`)+'</div></div>';
+ h+=`<div class="lbl">Sites in ${SYS[S.sys].n}</div>`+sites(S.sys).map(s=>{const st=S.st[s.id]||{},sy=SYS[S.sys];let note={gate:'Jump gate · arrival point',station:'Dock, storage, market, tier I shipyard',trade:'Market · trade from your cargo hold',planet:'Planet'+(S.base&&S.base.site===s.id?' · your base':!S.base?' · can host a base':''),belt:'Ores: '+[...new Set(sy.ores)].map(k=>RES[k][0]).join(', '),pirate:`${THREAT[sy.th]} hostiles`+(st.cl&&Date.now()-st.cl<180000?' · cleared':''),relic:`Relic cans · needs Hacking ${HACKREQ[sy.th]}`}[s.t];
+  return`<div class="site"><div><b>${s.n}</b><small>${note}</small></div>${s.id===S.site?'<span class="muted">Here</span>':`<button data-a="warp:${s.id}">Warp</button>`}</div>`}).join('');return h}
+function rSkills(){let h=`<div class="card"><div class="row"><div><div class="big">${S.sp}</div><div class="muted">skill points to spend</div></div><div style="flex:1;max-width:260px"><div class="bar"><u style="width:${S.xp}%;background:linear-gradient(90deg,#1fb59a,#5ef0d2)"></u><span>${Math.floor(S.xp)} / 100 XP to next point</span></div><div class="muted" style="margin-top:4px;font-size:14px">Earn XP by mining, fighting and hacking. A research lab adds points over time.</div></div></div></div>`;
+ for(const[k,[n,d,u]]of Object.entries(SK)){const L=S.sk[k],c=L+1;h+=`<div class="card"><div class="row"><div><h3>${n} ${pips(L)}</h3><div class="muted">${d}</div></div>${L>=5?'<span class="muted">Mastered</span>':`<button class="${S.sp>=c?'act':''}" data-a="train:${k}" ${S.sp>=c?'':'disabled'}>Train · ${c} SP</button>`}</div>`+
+  Object.entries(u).map(([lv,t])=>`<div class="unl"><span class="${L>=lv?'ok':''}">Level ${lv}</span>: ${t}</div>`).join('')+'</div>'}return h}
+function rBase(){if(!S.base)return`<div class="card"><h3>No base yet</h3><p class="muted">Fly to any planet site and tap Establish base. A base adds a dock, a shipyard that reaches tier V, and modules that keep producing while you are away.</p><div class="lbl">Cost, paid from storage</div>${costH(BASECOST)}</div><div class="lbl">Storage</div>${resH(S.store,'Storage is empty. Dock to unload cargo.')}`;
+ const m=S.base.m;let h=`<div class="card"><div class="row"><div><h3>${S.base.n}</h3><div class="muted">${SYS[+S.base.site.split(':')[0]].n} system</div></div></div><div class="lbl" style="margin-top:8px">Storage</div>${resH(S.store,'Empty')}</div>`;
+ const eff={hub:l=>`Modules can reach level ${l}`,ref:l=>l?['Ferrite '+4*l,l>=2?'Cobaltine '+2*l:'',l>=3?'Zyrium '+l:'',l>=4?'Voidstone '+(.4*l).toFixed(1):''].filter(Boolean).join(', ')+' per minute':'Not built',yard:l=>l?`Builds up to tier ${ROM[l-1]}`:'Not built',lab:l=>l?`${(2.4*l).toFixed(1)} skill points per hour`:'Not built',def:l=>l?`+${6*l}% hull and shields`:'Not built'};
+ for(const[k,[n,d]]of Object.entries(MODS)){const L=m[k],nx=L+1,cap=k!=='hub'&&nx>m.hub,c=nx<=5?modCost(k,nx):null;
+  h+=`<div class="card"><div class="row"><div><h3>${n} ${pips(L)}</h3><div class="muted">${d}</div><div class="unl ok">${eff[k](L)}</div></div>${!c?'<span class="muted">Max level</span>':cap?'<span class="muted">Upgrade the hub first</span>':`<button class="${afford(c)?'act':''}" data-a="up:${k}" ${afford(c)?'':'disabled'}>${L?'Upgrade':'Build'}</button>`}</div>${c&&!cap?costH(c):''}</div>`}
+ return h+'<p class="muted">Modules can be upgraded from anywhere. Costs come out of storage, so dock to unload cargo first.</p>'}
+function rMarket(){const si=S.sys,src=mkt(),bag=S[src],space=ST.cargo-used();
+ let h=`<div class="card"><div class="row"><div><div class="big">${fmt(S.cr)} cr</div><div class="muted">${docked?(src==='store'?'Trading with your storage':`Trading from your cargo hold · ${fmt(used())} / ${fmt(ST.cargo)}`):'Dock at a trade post, Haven station or your base to trade.'}</div></div>${docked&&curSite.t!=='trade'?'<button data-a="hangar">Hangar</button>':''}</div></div>
+ <p class="muted">Each system pays differently: ores sell high where they are scarce. Prices drift over about ten minutes. Buying costs 18% over the sell price.</p>`;
+ for(const k of Object.keys(RES)){const p=price(si,k),b=buyP(si,k),tr=trend(si,k),have=Math.floor(bag[k]||0);let bi=0,bp=0;SYS.forEach((x,i)=>{const q=price(i,k);if(q>bp){bp=q;bi=i}});
+  const canBuy=docked&&S.cr>=b&&(src==='store'||space>=1);
+  h+=`<div class="mrow"><div><b>${dot(k)}${RES[k][0]}</b> <span class="muted">· you have ${fmt(have)}</span><div class="px">Sells for ${p} cr <span class="${tr>0?'up':tr<0?'dn':''}">${tr>0?'▲ rising':tr<0?'▼ falling':''}</span> · Buy at ${b} cr</div><small>${bi===si?'Best price in known space is here':`Sells best in ${SYS[bi].n} at ${bp} cr`}</small></div>
+  <div class="mbtn"><button data-a="sell:${k}:10" ${docked&&have?'':'disabled'}>Sell 10</button><button class="${docked&&have?'act':''}" data-a="sell:${k}:all" ${docked&&have?'':'disabled'}>Sell all</button><button data-a="buy:${k}:10" ${canBuy?'':'disabled'}>Buy 10</button></div></div>`}
+ return h}
+function rShip(){const sh=S.ships[S.cur],c=CLS[sh.c],yard=dockYard();const rows=[['Hull',fmt(ST.hull)],['Shield',fmt(ST.sh)],['Speed',ST.spd.toFixed(1)+' m/s'],['Gun damage',(ST.dmg*2).toFixed(1)+' per second'],['Weapon range',Math.round(ST.rng)+' m'],['Mining',ST.mine.toFixed(1)+' ore per second'],['Cargo hold',fmt(ST.cargo)],['Breach bonus','+'+ST.hack]];
+ let h=`<button class="act" data-a="mkt" style="width:100%;margin-bottom:10px">${docked?'Open market':'Market prices in this system'}</button><div class="card"><h3>${c.n} ${ROM[sh.t-1]}</h3><div class="muted">${c.role} · ${c.d}</div><table class="st">${rows.map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td></tr>`).join('')}</table></div>`;
+ h+=`<div class="lbl">Cargo · ${fmt(used())} / ${fmt(ST.cargo)}</div>${resH(S.cargo,docked?'Cargo moved to storage.':'Hold is empty.')}<div class="lbl">Storage</div>${resH(S.store,'Empty')}`;
+ h+=`<div class="lbl">Hangar</div>`+S.ships.map((s,i)=>`<div class="site"><div><b>${CLS[s.c].n} ${ROM[s.t-1]}</b><small>${CLS[s.c].role} · tier ${s.t}</small></div>${i===S.cur?'<span class="muted">Active</span>':`<button data-a="use:${i}" ${docked&&curSite.t!=='trade'?'':'disabled'}>Fly this</button>`}</div>`).join('');
+ h+=`<div class="lbl">Shipyard</div>`+(docked?`<p class="muted">${yard?`This dock builds up to tier ${ROM[yard-1]}.`:curSite.t==='trade'?'Trade posts have no shipyard or hangar.':'Your base needs a Shipyard module.'}</p>`:'<p class="muted">Dock at Haven station or your base to build and switch ships.</p>');
+ for(const k of Object.keys(CLS)){const own=S.ships.filter(s=>s.c===k).map(s=>s.t),t=own.length?Math.max(...own)+1:1;if(t>5){h+=`<div class="card"><h3>${CLS[k].n}</h3><div class="muted">Tier V owned</div></div>`;continue}
+  const cost=shipCost(k,t),req=[];if(yard<t)req.push(`Shipyard ${t}`);if(S.sk.engineering<t-1)req.push(`Engineering ${t-1}`);const ok=docked&&!req.length&&afford(cost);
+  h+=`<div class="card"><div class="row"><div><h3>${CLS[k].n} ${ROM[t-1]}</h3><div class="muted">${CLS[k].role} · ${CLS[k].d}${req.length?` · <span style="color:var(--co)">needs ${req.join(', ')}</span>`:''}</div></div><button class="${ok?'act':''}" data-a="build:${k}:${t}" ${ok?'':'disabled'}>Build</button></div>${costH(cost)}</div>`}
+ return h}
+shB.addEventListener('click',ev=>{const b=ev.target.closest('[data-a]');if(!b||b.disabled)return;const[a,x,y]=b.dataset.a.split(':');
+ if(a==='sel')msel=+x;else if(a==='jump')return go(x+':0',+x);else if(a==='warp')return go(x+':'+y);
+ else if(a==='train'){const L=S.sk[x]+1;if(L<=5&&S.sp>=L){S.sp-=L;S.sk[x]=L;sfx('skill');refreshStats();toast(`${SK[x][0]} trained to level ${L}`)}}
+ else if(a==='up'){const L=S.base.m[x]+1,c=modCost(x,L);if(L<=5&&(x==='hub'||L<=S.base.m.hub)&&afford(c)){pay(c);sfx('coin');S.base.m[x]=L;refreshStats();spawnBase();toast(`${MODS[x][0]} now level ${L}`)}}
+ else if(a==='build'){const t=+y,c=shipCost(x,t);if(docked&&afford(c)){pay(c);sfx('dock');S.ships.push({c:x,t});toast(`${CLS[x].n} ${ROM[t-1]} built. Tap Fly this to take it out.`)}}
+ else if(a==='mkt'){sheet='market'}else if(a==='hangar'){sheet='ship'}
+ else if(a==='sell'){const bag=S[mkt()],have=Math.floor(bag[x]||0),n=y==='all'?have:Math.min(10,have);if(docked&&n>0){const g=n*price(S.sys,x);bag[x]-=n;if(bag[x]<1e-6)delete bag[x];S.cr+=g;S.stats.trades++;sfx('coin');toast(`Sold ${fmt(n)} ${RES[x][0]} for ${fmt(g)} cr`)}}
+ else if(a==='buy'){const src=mkt(),b=buyP(S.sys,x),n=Math.min(10,Math.floor(S.cr/b),src==='store'?1e9:Math.floor(ST.cargo-used()));if(docked&&n>0){S.cr-=n*b;S[src][x]=(S[src][x]||0)+n;S.stats.trades++;sfx('coin');toast(`Bought ${fmt(n)} ${RES[x][0]} for ${fmt(n*b)} cr`)}}
+ else if(a==='use'){if(docked&&curSite.t!=='trade'){S.cur=+x;S.hp=null;refreshStats();setShip()}}
+ render();save();refreshButtons()});
+$('#shX').addEventListener('click',closeSheet);
+shEl.addEventListener('click',e=>{if(e.target===shEl)closeSheet()});
+document.querySelectorAll('[data-s]').forEach(b=>b.addEventListener('click',()=>{if(sheet===b.dataset.s)closeSheet();else{if(docked&&b.dataset.s!=='ship'){/* stay docked while browsing */}openSheet(b.dataset.s)}}));
+$('#tgt').addEventListener('click',e=>{const b=e.target.closest('[data-t]');if(!b||!target)return;if(b.dataset.t==='x')select(null);else auto={e:target,r:target.k==='enemy'?ST.rng*.7:target.k==='rock'?MR*.6:target.k==='can'?HR*.7:target.r+30}});
+
+/* ---------- toasts ---------- */
+const recent={};
+function toast(m){const t=performance.now();if(recent[m]&&t-recent[m]<1500)return;recent[m]=t;const box=$('#toasts');const d=document.createElement('div');d.className='toast';d.textContent=m;box.append(d);while(box.children.length>3)box.firstChild.remove();setTimeout(()=>d.remove(),2800)}
+
+/* ---------- input ---------- */
+const joy={x:0,y:0},K={},stick=$('#stick'),knob=stick.querySelector('i');let jid=null;
+function jmv(e){const r=stick.getBoundingClientRect();let x=(e.clientX-r.left-r.width/2)/(r.width/2),y=(e.clientY-r.top-r.height/2)/(r.height/2);const m=Math.hypot(x,y);if(m>1){x/=m;y/=m}joy.x=x;joy.y=y;knob.style.transform=`translate(${x*40}px,${y*40}px)`}
+stick.addEventListener('pointerdown',e=>{jid=e.pointerId;stick.setPointerCapture(jid);jmv(e)});
+stick.addEventListener('pointermove',e=>{if(e.pointerId===jid)jmv(e)});
+const jend=e=>{if(e.pointerId===jid){jid=null;joy.x=joy.y=0;knob.style.transform=''}};stick.addEventListener('pointerup',jend);stick.addEventListener('pointercancel',jend);
+document.querySelectorAll('.ab').forEach(b=>b.addEventListener('pointerdown',e=>{e.preventDefault();act(b.dataset.a)}));
+const ptr=new Map(),ray=new THREE.Raycaster();let pinch=0;
+gl.addEventListener('pointerdown',e=>{gl.setPointerCapture(e.pointerId);ptr.set(e.pointerId,{x:e.clientX,y:e.clientY,sx:e.clientX,sy:e.clientY,t:performance.now()});pinch=0});
+gl.addEventListener('pointermove',e=>{const p=ptr.get(e.pointerId);if(!p)return;
+ if(ptr.size===2){const[a,b]=[...ptr.values()];const d0=Math.hypot(a.x-b.x,a.y-b.y);p.x=e.clientX;p.y=e.clientY;const d1=Math.hypot(a.x-b.x,a.y-b.y);if(d0>0)camD=clamp(camD*d0/d1,12,70);pinch=1;return}
+ camYaw-=(e.clientX-p.x)*.006;camP=clamp(camP+(e.clientY-p.y)*.005,-.5,1.2);p.x=e.clientX;p.y=e.clientY;lastDrag=performance.now()});
+const pend=e=>{const p=ptr.get(e.pointerId);ptr.delete(e.pointerId);if(!p||pinch||e.type==='pointercancel')return;if(Math.hypot(e.clientX-p.sx,e.clientY-p.sy)<10&&performance.now()-p.t<350&&started)pick(e.clientX,e.clientY)};
+gl.addEventListener('pointerup',pend);gl.addEventListener('pointercancel',pend);
+gl.addEventListener('wheel',e=>{e.preventDefault();camD=clamp(camD*(1+Math.sign(e.deltaY)*.1),12,70)},{passive:false});
+function pick(x,y){ray.setFromCamera({x:x/innerWidth*2-1,y:-(y/innerHeight)*2+1},cam);const hit=ray.intersectObjects(ents.map(e=>e.obj),true).find(h=>!h.object.isSprite);if(!hit)return;let o=hit.object;while(o&&!o.userData.e)o=o.parent;if(o)select(o.userData.e)}
+addEventListener('keydown',e=>{K[e.key.length===1?e.key.toLowerCase():e.key]=1;if(e.repeat)return;const m={' ':'fire',f:'mine',h:'hack',shift:'boost',Shift:'boost',q:'salvo',e:'over'}[e.key.length===1?e.key.toLowerCase():e.key];if(m&&!sheet&&!hacking){e.preventDefault();act(m)}if(e.key==='Escape'){if(hacking)$('#hX').click();else closeSheet()}if(e.key==='m'&&!hacking)sheet==='map'?closeSheet():openSheet('map')});
+addEventListener('keyup',e=>{K[e.key.length===1?e.key.toLowerCase():e.key]=0});
+addEventListener('blur',()=>{for(const k in K)K[k]=0});
+
+/* ---------- simulation ---------- */
+function update(dt){const T=now();
+ for(const k in P.cd)P.cd[k]=Math.max(0,P.cd[k]-dt);P.boost=Math.max(0,P.boost-dt);
+ const kx=(K.d||K.ArrowRight?1:0)-(K.a||K.ArrowLeft?1:0),ky=(K.s||K.ArrowDown?1:0)-(K.w||K.ArrowUp?1:0);
+ const jx=clamp(joy.x+kx,-1,1),jy=clamp(joy.y+ky,-1,1),mag=Math.min(1,Math.hypot(jx,jy));
+ let dir=null,thr=0;
+ if(warp&&!warp.done){dir=tv2.set(Math.sin(P.yaw),0,Math.cos(P.yaw));const k=warp.t/warp.sp;thr=.4+k*k*k*6}
+ else if(mag>.12){auto=null;const fx=Math.sin(camYaw),fz=Math.cos(camYaw);dir=tv2.set(-fx*jy-fz*jx,0,-fz*jy+fx*jx).normalize();thr=mag}
+ else if(auto){if(!ents.includes(auto.e))auto=null;else{const d=tv2.copy(auto.e.obj.position).sub(P.pos),L=d.length();if(L<=auto.r){const a=auto;auto=null;if(a.then==='hack')startHack(a.e)}else{dir=d.normalize();thr=clamp((L-auto.r)/25,.25,1)}}}
+ tv3.set(0,0,0);if(dir)tv3.copy(dir).multiplyScalar(ST.spd*(P.boost>0?2.1:1)*thr);
+ P.vel.lerp(tv3,1-Math.exp(-(warp?1.4:2.4)*dt));P.pos.addScaledVector(P.vel,dt);
+ const py=P.yaw;if(dir&&(dir.x||dir.z))P.yaw+=angD(P.yaw,Math.atan2(dir.x,dir.z))*Math.min(1,dt*3.5);
+ P.roll=lerp(P.roll,clamp(-angD(py,P.yaw)/Math.max(dt,1e-3)*.35,-.6,.6),Math.min(1,dt*4));
+ if(thr>.1&&performance.now()-lastDrag>1500)camYaw+=angD(camYaw,P.yaw)*Math.min(1,dt*(warp?2:.9));
+ // collisions and bounds
+ for(const e of ents)if(e.k==='rock'||e.k==='dock'||e.k==='base'){const d=tv.copy(P.pos).sub(e.obj.position),L=d.length(),mn=e.r+3;if(L<mn&&L>0)P.pos.addScaledVector(d,(mn-L)/L)}
+ if(planetCol){const d=tv.copy(P.pos).sub(planetCol.c),L=d.length();if(L<planetCol.r)P.pos.addScaledVector(d,(planetCol.r-L)/L)}
+ if(P.pos.length()>950&&!warp){P.pos.multiplyScalar(950/P.pos.length());toast('Edge of the site. Warp from the Map to travel further.')}
+ if(T-P.lastHit>4)S.hp.s=Math.min(ST.sh,S.hp.s+ST.sh*.05*dt);
+ // enemies
+ for(const e of ents){if(e.k!=='enemy')continue;const o=e.obj.position,to=tv.copy(P.pos).sub(o),d=to.length();
+  if(!e.agg&&d<(e.pas?140:280))e.agg=true;tv3.set(0,0,0);
+  if(e.agg&&!dead){to.divideScalar(d||1);if(d>e.rng*.75)tv3.copy(to).multiplyScalar(e.spd);else tv3.set(to.z,0,-to.x).multiplyScalar(e.spd*.7*e.side).addScaledVector(to,(d-e.rng*.55)*.25);
+   e.cd-=dt;if(d<e.rng&&e.cd<=0){e.cd=1.1+rnd()*.7;const hit=rnd()<(P.boost>0?.5:.75);tracer(o,hit?P.pos:tv4.copy(P.pos).add(tv2.set(rnd()-.5,rnd()-.5,rnd()-.5).multiplyScalar(12)),0xff5a46);sfx('eshot',o);if(hit)hurt(e.dmg*(.8+rnd()*.4));if(dead)return}}
+  e.vel.lerp(tv3,1-Math.exp(-1.6*dt));o.addScaledVector(e.vel,dt);const f=e.agg?to:e.vel;if(f.x||f.z)e.obj.rotation.y=Math.atan2(f.x,f.z);if(e.drone)e.obj.rotation.x+=dt*1.5}
+ // guns
+ if(firing){if(!target||target.k!=='enemy'||!ents.includes(target)){const n=nearest('enemy',700);if(n)select(n);else{firing=false;refreshButtons()}}
+  if(firing&&target){const d=P.pos.distanceTo(target.obj.position);if(d<=ST.rng){if(P.cd.fire<=0){P.cd.fire=.5;P.side*=-1;tv4.set(Math.cos(P.yaw)*P.side*1.4,.3,-Math.sin(P.yaw)*P.side*1.4).add(P.pos);tracer(tv4,target.obj.position,0x7ff6ff);sfx('shot');hitE(target,ST.dmg*(.85+rnd()*.3))}}else if(!auto&&mag<.12)auto={e:target,r:ST.rng*.8}}}
+ // mining
+ beam.visible=false;
+ if(mining){if(!target||target.k!=='rock'||!ents.includes(target)){const n=nearest('rock',500);if(n)select(n);else{mining=false;refreshButtons()}}
+  if(mining&&target){const d=P.pos.distanceTo(target.obj.position)-target.r;
+   if(target.ore==='vst'&&S.sk.mining<3){mining=false;toast('Voidstone needs Mining 3 for the deep core laser');refreshButtons()}
+   else if(d<=MR){const got=addCargo(target.ore,Math.min(ST.mine*dt,target.amt));
+    if(got<=0){mining=false;toast('Cargo hold full. Dock to unload.');refreshButtons()}
+    else{target.amt-=got;const st=S.st[S.site];if(st.rocks)st.rocks[target.i]=target.amt;S.stats.ore+=got;gainXP(got*.5);beam.material.color.set(RES[target.ore][1]);beamTo(target.obj.position);
+     const sc=.35+.65*target.amt/target.max;target.obj.scale.setScalar(target.r0*sc);target.r=target.r0*sc;
+     if(target.amt<=.01){toast(`${target.n} asteroid depleted`);boom(target.obj.position,1);removeEnt(target)}}}
+   else if(!auto&&mag<.12)auto={e:target,r:MR*.6}}}
+ // missiles
+ for(let i=mis.length-1;i>=0;i--){const m=mis[i];m.life-=dt;let gone=m.life<=0;
+  if(!gone&&ents.includes(m.tg)){const d=tv.copy(m.tg.obj.position).sub(m.o.position),L=d.length();if(L<3){hitE(m.tg,m.dmg);boom(m.o.position,.9);gone=true}else m.v.lerp(d.normalize().multiplyScalar(95),Math.min(1,dt*3))}
+  m.o.position.addScaledVector(m.v,dt);if(gone){world.remove(m.o);disp(m.o);mis.splice(i,1)}}
+ // spinning scenery
+ for(const e of ents){if(e.spin)e.obj.rotation.y+=e.spin*dt;if(e.k==='dock'||e.k==='base')e.obj.rotation.y+=dt*.04}
+ // warp
+ if(warp){warp.t+=dt;if(!warp.done){const k=Math.min(1,warp.t/warp.sp);$('#spU').style.width=k*100+'%';fovT=62+34*k*k;streaks.material.opacity=k*k*.9;
+   if(k>=1){const w=warp;w.done=true;w.t=0;flash();sfx('arrive',w.jump);loadSite(w.to);P.vel.set(0,0,ST.spd*4);toast('Arrived at '+curSite.n+(w.jump?', '+SYS[S.sys].n:''));$('#spT').textContent='Dropping out of warp'}}
+  else{const k=Math.min(1,warp.t/1);fovT=96-34*k;streaks.material.opacity=(1-k)*.9;if(k>=1){warp=null;$('#spool').style.display='none';fovT=62;ctxTick()}}}}
+let crS=null;
+function hud(){if(crS!==S.cr){crS=S.cr;$('#crN').textContent=fmt(S.cr)+' cr'}const sb=$('#bS'),hb=$('#bH'),cb=$('#bC');sb.firstChild.style.width=S.hp.s/ST.sh*100+'%';hb.firstChild.style.width=Math.max(0,S.hp.h)/ST.hull*100+'%';const u=used();cb.firstChild.style.width=Math.min(100,u/ST.cargo*100)+'%';
+ sb.lastChild.textContent=`Shield ${Math.ceil(S.hp.s)}`;hb.lastChild.textContent=`Hull ${Math.max(0,Math.ceil(S.hp.h))}`;cb.lastChild.textContent=`Cargo ${fmt(u)} / ${fmt(ST.cargo)}`;
+ for(const k in CDMAX)$('#a'+k[0].toUpperCase()+k.slice(1)).style.setProperty('--cd',P.cd[k]/CDMAX[k]);
+ if(target){const d=P.pos.distanceTo(target.obj.position);$('#tN').textContent=target.n;$('#tI').textContent=(target.k==='rock'?`${fmt(target.amt)} ore left`:target.k==='enemy'?`Hull ${Math.max(0,Math.ceil(target.hp))} / ${target.max}`:target.k==='can'?'Hack within 26 m':target.k==='gate'?'Open Map to jump':'Docking available')+` · ${Math.round(d)} m`}}
+function updCam(){const tx=P.pos.x,ty=P.pos.y+1.6,tz=P.pos.z,cp=Math.cos(camP);
+ cam.position.set(tx-Math.sin(camYaw)*cp*camD,ty+Math.sin(camP)*camD,tz-Math.cos(camYaw)*cp*camD);cam.lookAt(tx+Math.sin(camYaw)*8,ty+2,tz+Math.cos(camYaw)*8);
+ sky.position.copy(cam.position);sunG.position.copy(cam.position).addScaledVector(sunDir,2800);sunC.position.copy(sunG.position);
+ if(Math.abs(cam.fov-fovT)>.05){cam.fov=lerp(cam.fov,fovT,.15);cam.updateProjectionMatrix()}}
+let last=performance.now(),ctxT=0;
+function loop(t){requestAnimationFrame(loop);const dt=Math.min(.05,(t-last)/1000);last=t;
+ if(started&&!sheet&&!hacking&&!dead)update(dt);else if(!started)camYaw+=dt*.07;
+ runFx(dt);
+ shipObj.position.copy(P.pos);shipObj.rotation.set(0,P.yaw,P.roll);const th=Math.min(1,P.vel.length()/Math.max(1,ST.spd));for(const s of shipObj.userData.gl)s.scale.setScalar(1.4+th*2.4+(P.boost>0?2:0));
+ for(let i=0;i<DN*3;i++){const c=i%3,p=c===0?P.pos.x:c===1?P.pos.y:P.pos.z,d=dp[i]-p;if(d>100)dp[i]-=200;else if(d<-100)dp[i]+=200}dg.attributes.position.needsUpdate=true;
+ if(streaks.material.opacity>0){for(let i=0;i<SN;i++){let z=sp[i*6+2]+dt*700;if(z>0)z-=320;sp[i*6+2]=z;sp[i*6+5]=z-16}sg.attributes.position.needsUpdate=true}
+ for(const c of world.children)if(c.userData.spin&&c.userData.spin!==c)c.userData.spin.rotation.y+=dt*.01;
+ if(AC){const t=AC.currentTime,live=started&&!sheet&&!hacking&&!dead&&!muted;eng.g.gain.setTargetAtTime(live?.02+th*.06:0,t,.15);eng.o.frequency.setTargetAtTime(38+th*30+(P.boost>0?25:0),t,.2);eng.fl.frequency.setTargetAtTime(160+th*400,t,.2);hum.g.gain.setTargetAtTime(live&&beam.visible?.05:0,t,.05);hum.o.frequency.setTargetAtTime(140+Math.sin(t*9)*12,t,.05)}
+ updCam();updMarks();hud();if((ctxT+=dt)>.3){ctxT=0;ctxTick()}R.render(scene,cam)}
+
+/* ---------- boot ---------- */
+const before=JSON.stringify(S.store),away=Math.min((Date.now()-(S.last||Date.now()))/1000,14400);if(away>60)passive(away);
+let awayMsg='';if(away>60&&S.base){const b=JSON.parse(before),g=Object.entries(S.store).map(([k,v])=>[k,v-(b[k]||0)]).filter(([,v])=>v>0);if(g.length)awayMsg='While you were away your refinery stored '+g.map(([k,v])=>`${fmt(v)} ${RES[k][0]}`).join(', ')}
+setShip();loadSite(S.site);refreshButtons();
+let lp=Date.now();setInterval(()=>{const n=Date.now();if(started)passive((n-lp)/1000);lp=n},1000);
+setInterval(()=>{if(started)save()},5000);
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&started)save()});
+const hasSave=S.stats.ore>0||S.ships.length>1||!!S.base;if(hasSave)$('#go').textContent='Resume flight';
+const sndB=$('#snd');sndB.classList.toggle('off',muted);
+sndB.addEventListener('click',()=>{aInit();muted=!muted;try{localStorage.setItem('voiddrift.mute',muted?'1':'0')}catch(e){}sndB.classList.toggle('off',muted);if(AC){AC.resume&&AC.resume();MG.gain.setTargetAtTime(muted?0:.55,AC.currentTime,.05)}});
+document.addEventListener('visibilitychange',()=>{if(!AC)return;if(document.hidden)AC.suspend();else AC.resume()});
+$('#go').addEventListener('click',()=>{aInit();if(AC&&AC.resume)AC.resume();started=true;$('#intro').classList.remove('open');lp=Date.now();camYaw=P.yaw;toast(awayMsg||(hasSave?'Welcome back, pilot':'Open the Map and warp to an asteroid belt to start mining'))});
+let rs=0;$('#reset').addEventListener('click',()=>{if(!rs){rs=1;$('#reset').textContent='Tap again to erase progress';setTimeout(()=>{rs=0;$('#reset').textContent='New pilot'},3000);return}
+ try{localStorage.removeItem(KEY)}catch(e){}S=DEF();refreshStats();setShip();loadSite(S.site);refreshButtons();rs=0;$('#reset').textContent='New pilot';$('#go').textContent='Launch'});
+requestAnimationFrame(loop);
+}
+</script>
+</body></html>

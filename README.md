@@ -1,0 +1,31 @@
+# Void Drift
+
+A mobile-first 3D space sandbox game that runs in the browser. Fly in third person, warp between sites and jump between five star systems to mine asteroids, fight raiders, hack relic cans and trade at markets. What you gather builds a planetary base and ships in five tiers, and a skill tree unlocks new abilities.
+
+## Play
+
+Open `index.html` in a browser. It loads Three.js r128 from cdnjs, so it needs an internet connection. Progress saves to the browser's local storage.
+
+## Controls
+
+| Action | Touch | Keyboard |
+| --- | --- | --- |
+| Fly | Left joystick | WASD / arrow keys |
+| Look around / zoom | Drag the sky / pinch | Mouse drag / wheel |
+| Fire, Mine, Hack | Action buttons | Space, F, H |
+| Boost, Salvo, Shield | Action buttons | Shift, Q, E |
+| Star map | Map button | M |
+
+## Systems
+
+- **Travel:** warp between sites in a system, and jump to connected systems from the star map.
+- **Mining:** four ores, with rarer ones in more dangerous systems. Voidstone needs Mining 3.
+- **Combat:** raiders grow stronger with each system's threat level. Kills pay salvage and a bounty.
+- **Hacking:** a 5×5 breach puzzle in which each cell shows its distance to the core.
+- **Base:** command hub, refinery, shipyard, research lab and defense grid. The refinery and lab keep working while you're offline.
+- **Ships:** Burrow (miner), Wisp (scout) and Lancer (warship), each in tiers I–V.
+- **Skills:** Mining, Gunnery, Shield ops, Hacking, Navigation and Engineering.
+- **Market:** prices differ by system and drift over time. Trade posts buy and sell from your cargo hold.
+- **Sound:** all effects are synthesized with Web Audio, and there's a mute button.
+
+The planned work is tracked in this repository's issues.
