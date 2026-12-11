@@ -17,14 +17,14 @@ New pilots get a seven-step guided first flight (fly, look around, warp, mine, d
 | Fire, Mine, Hack | Action buttons | Space, F, H |
 | Boost, Salvo, Shield | Action buttons | Shift, Q, E |
 | Star map | Map button | M |
-| Settings (camera mode, sound, tutorial) | Gear button | |
+| Settings (camera mode, sound, effects, tutorial) | Gear button | |
 
 ## Systems
 
 - **Travel:** warp between sites in a system, and jump to connected systems from the star map.
 - **Mining:** four ores, with rarer ones in more dangerous systems. Voidstone needs Mining 3.
 - **Combat:** raiders grow stronger with each system's threat level, and come in roles: fast interceptors that hunt miners, slow heavies that hit hard from long range, disruptors that slow you and scramble your warp drive, and warlord bosses guarding dens from Ashfall on. Kills pay salvage and a bounty.
-- **Hacking:** a 5×5 breach puzzle in which each cell shows its distance to the core.
+- **Hacking:** a 5×5 breach puzzle in which each open cell shows its distance to the core. Riskier systems scramble some readings, hide decoy cores that fake a second signal, grow firewalls as you probe, and in Morrow Drift and The Hollow run a trace timer. Hacking 4 and 5 filter the noise and slow the trace.
 - **Base:** command hub, refinery, shipyard, research lab and defense grid. The refinery and lab keep working while you're offline.
 - **Ships:** Burrow (miner), Wisp (scout) and Lancer (warship), each in tiers I–V, built at any tier the shipyard and Engineering skill allow.
 - **Fittings:** each hull has 2–4 high and low slots for modules such as rail batteries, strip miners, shield boosters and cargo expanders. Modules are built at a shipyard and fitted while docked.
@@ -33,14 +33,16 @@ New pilots get a seven-step guided first flight (fly, look around, warp, mine, d
 - **Skills:** Mining, Gunnery, Shield ops, Hacking, Navigation and Engineering.
 - **Ambushes:** in Ashfall, Morrow Drift and The Hollow, raiders can pull you out of a warp or jump. The chance grows with the value of your cargo, the Map shows the risk, and a disrupted drive spools slower, so escaping takes nerve.
 - **Missions:** Haven station and every trade post have a board of three contracts that refreshes every 15 minutes: deliver goods to another system's market (paying more per jump), clear a raider den, or recover a relic. You can hold three at a time, and they complete automatically.
-- **Market:** prices differ by system and drift over time. Trade posts buy and sell from your cargo hold, while Haven station and your base trade with their own storage.
+- **Market:** prices differ by system and drift over time. Trade posts buy and sell from your cargo hold, while Haven station and your base trade with their own storage. You hear prices from neighbouring systems for free; market intel shows every system for 30 minutes.
+- **Spending credits:** besides trading and insurance, the broker covers missing materials for ship, module and base builds at the local price plus 25%, repair drones fix your hull in the field when no hostiles are on you, and paint jobs change your ship's colours.
+- **Effects:** engine trails, hit sparks with a shield bubble or hull flash, mining debris, a dashed amber cursor when your target is out of range, and explosions with flying debris. Settings has a reduced-effects mode for slower phones.
 - **Sound:** all effects are synthesized with Web Audio, and there's a mute button.
 
 The planned work is tracked in this repository's issues.
 
 ## Balance
 
-Every tuning number (stats, enemy scaling, loot, XP, production, market, insurance, respawn and travel times) lives in the `BAL` table near the top of the script in `index.html`. After changing it, run:
+Every tuning number (stats, enemy scaling, loot, XP, production, market, insurance, credit costs, the breach puzzle, respawn and travel times) lives in the `BAL` table near the top of the script in `index.html`. After changing it, run:
 
 ```
 node tools/balance-report.mjs
