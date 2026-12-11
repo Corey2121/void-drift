@@ -18,7 +18,7 @@ table('AMBUSH FIGHTS (fleeing is usually the better choice in a hauler):',B.ambM
 console.log('\nECONOMY');
 const lab=B.base.lab*60;console.log(`Research lab: ${f1(lab)} SP/hour per level, ${f1(lab*5)} at level 5; offline catch-up at level 5 up to ${f1(lab*5*B.base.offlineCap/3600)} SP`);
 console.log(`Skill tree total: ${6*15} SP. XP per SP: ${B.xp.perSP}. One full Burrow I hold (240 ore) = ${f1(240*B.xp.ore/B.xp.perSP)} SP`);
-const price=(si,k)=>{const sy=SYS[si],q=B.market;let m;if(k==='sal')m=q.salSafe-q.salTh*sy.th;else if(k==='rel')m=q.relSafe-q.relTh*sy.th;else m=q.scarcity[Math.min(3,sy.ores.filter(o=>o===k).length)];return Math.round(BASEP[k]*m)};
+const price=(si,k)=>{const sy=SYS[si],q=B.market;let m;if(k==='sal')m=q.salSafe-q.salTh*sy.th;else if(k==='rel')m=q.relSafe-q.relTh*sy.th;else m=q.scarcity[Math.min(3,sy.ores.filter(o=>o===k).length)];if(sy.post&&sy.post.pm[k])m*=sy.post.pm[k];return Math.round(BASEP[k]*m)};
 console.log('\nBest trade route per good (mid-drift prices; drift can add or remove up to '+Math.round(B.market.drift*100)+'% each side):');
 for(const k of Object.keys(BASEP)){let best=null;SYS.forEach((a,i)=>SYS.forEach((b,j)=>{if(i===j)return;const buy=Math.ceil(price(i,k)*(1+B.market.spread)),sell=price(j,k),m=(sell-buy)/buy;if(!best||m>best.m)best={a:a.n,b:b.n,buy,sell,m}}));
  console.log(`  ${pad(k,4)} buy in ${pad(best.a,13)} at ${pad(best.buy,4)} sell in ${pad(best.b,13)} at ${pad(best.sell,4)} margin ${Math.round(best.m*100)}%`)}

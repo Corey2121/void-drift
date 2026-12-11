@@ -17,11 +17,13 @@ New pilots get a seven-step guided first flight (fly, look around, warp, mine, d
 | Fire, Mine, Hack | Action buttons | Space, F, H |
 | Boost, Salvo, Shield | Action buttons | Shift, Q, E |
 | Star map | Map button | M |
-| Settings (camera mode, sound, effects, tutorial) | Gear button | |
+| Settings (camera, music volume, sound, graphics, effects, tutorial) | Gear button | |
 
 ## Systems
 
-- **Travel:** warp between sites in a system, and jump to connected systems from the star map.
+- **Travel:** warp between sites in a system, and jump to connected systems across a nine-system web on the star map.
+- **Stations with character:** the Lumen mining hub sells ore cheaply, the Shoals refinery pays more for Zyrium and Voidstone, and the Vesper black market pays a premium for Relic data and Salvage.
+- **Events:** arriving at a belt, planet or gate sometimes starts a meteor shower (rich rocks, falling debris), a wandering derelict with relic cans, or a raider convoy whose unarmed hauler carries rich cargo and jumps out after 90 seconds.
 - **Mining:** four ores, with rarer ones in more dangerous systems. Voidstone needs Mining 3.
 - **Combat:** raiders grow stronger with each system's threat level, and come in roles: fast interceptors that hunt miners, slow heavies that hit hard from long range, disruptors that slow you and scramble your warp drive, and warlord bosses guarding dens from Ashfall on. Kills pay salvage and a bounty.
 - **Hacking:** a 5×5 breach puzzle in which each open cell shows its distance to the core. Riskier systems scramble some readings, hide decoy cores that fake a second signal, grow firewalls as you probe, and in Morrow Drift and The Hollow run a trace timer. Hacking 4 and 5 filter the noise and slow the trace.
@@ -36,7 +38,8 @@ New pilots get a seven-step guided first flight (fly, look around, warp, mine, d
 - **Market:** prices differ by system and drift over time. Trade posts buy and sell from your cargo hold, while Haven station and your base trade with their own storage. You hear prices from neighbouring systems for free; market intel shows every system for 30 minutes.
 - **Spending credits:** besides trading and insurance, the broker covers missing materials for ship, module and base builds at the local price plus 25%, repair drones fix your hull in the field when no hostiles are on you, and paint jobs change your ship's colours.
 - **Effects:** engine trails, hit sparks with a shield bubble or hull flash, mining debris, a dashed amber cursor when your target is out of range, and explosions with flying debris. Settings has a reduced-effects mode for slower phones.
-- **Sound:** all effects are synthesized with Web Audio, and there's a mute button.
+- **Sound and music:** all effects are synthesized with Web Audio. A generated score grows darker in dangerous systems and adds a beat during combat; it has its own volume in Settings and follows the mute button.
+- **Performance:** in Automatic graphics mode the game lowers resolution and dust detail when the frame rate stays below 45 fps, and remembers the level for the next launch. Labels update less often, and tracers, explosions and debris reuse pooled objects.
 
 The planned work is tracked in this repository's issues.
 
