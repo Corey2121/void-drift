@@ -99,6 +99,9 @@ jobs:
       - run: npm ci
       - run: npm run cap:sync
       - name: Archive and upload to TestFlight
+        # The archive is left unsigned: signing it would need a development
+        # profile, and those need a registered iPhone. The export step signs it
+        # for the App Store instead, creating the certificate and profile itself.
         run: |
           KEY="$RUNNER_TEMP/AuthKey_$KEY_ID.p8"
           printf '%s\n' "$KEY_P8" > "$KEY"
@@ -107,8 +110,9 @@ jobs:
           xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release \
             -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/App.xcarchive" \
             DEVELOPMENT_TEAM="$TEAM_ID" CODE_SIGN_STYLE=Automatic \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
             CURRENT_PROJECT_VERSION=${{ github.run_number }} MARKETING_VERSION="$VERSION" \
-            "${AUTH[@]}" archive
+            archive
           cat > "$RUNNER_TEMP/export.plist" <<PLIST
           <?xml version="1.0" encoding="UTF-8"?>
           <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
