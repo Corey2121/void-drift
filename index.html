@@ -110,7 +110,8 @@ table.st{width:100%;border-collapse:collapse;font-size:15px;margin-top:8px}table
 .in li b{color:var(--ink);font-weight:600}
 .in .row{justify-content:flex-start}
 #snd{position:absolute;right:var(--r);bottom:calc(var(--b) + 150px);width:44px;padding:0;display:grid;place-items:center}
-#snd svg{width:22px;height:22px}#snd.off .w{display:none}#snd:not(.off) .x{display:none}
+#cfg{position:absolute;right:var(--r);bottom:calc(var(--b) + 200px);width:44px;padding:0;display:grid;place-items:center}#cfg svg,#snd svg{width:22px;height:22px}
+.opt{display:grid;gap:8px}.opt button{text-align:left;padding:10px 12px;line-height:1.3;height:auto}.opt button small{display:block;font:400 14px Saira,sans-serif;color:var(--dim);margin-top:2px}.opt button.on{background:rgba(94,240,210,.18);border-color:var(--cy)}#snd.off .w{display:none}#snd:not(.off) .x{display:none}
 .cr{font:700 14px/1.3 'Saira Condensed',sans-serif;color:var(--am)}
 .mrow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 12px;padding:10px 0;border-bottom:1px solid rgba(255,255,255,.06);align-items:center}
 .mrow .px{font-size:15px;font-variant-numeric:tabular-nums}.mrow small{display:block;font-size:14px;color:var(--dim)}
@@ -119,14 +120,14 @@ table.st{width:100%;border-collapse:collapse;font-size:15px;margin-top:8px}table
 .btns{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}.ok{color:var(--cy)}
 .up{color:#7ef0a0}.dn{color:var(--co)}
 @media (max-width:560px){.mrow{grid-template-columns:1fr}.mbtn{justify-content:flex-start}}
-#tut{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(var(--b) + 208px);width:min(390px,92vw);background:rgba(5,16,22,.92);border:1px solid var(--cy);border-radius:12px;padding:10px 12px;display:none;gap:10px;align-items:center;box-shadow:0 6px 24px rgba(0,0,0,.5)}
+#tut{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(var(--b) + 256px);width:min(390px,92vw);background:rgba(5,16,22,.92);border:1px solid var(--cy);border-radius:12px;padding:10px 12px;display:none;gap:10px;align-items:center;box-shadow:0 6px 24px rgba(0,0,0,.5)}
 #tut.on{display:flex}#tut div{flex:1}#tut small{font:700 13px 'Saira Condensed',sans-serif;color:var(--cy)}#tut p{margin:2px 0 0;font-size:15px;line-height:1.35}#tut button{flex:none;min-height:40px;padding:0 10px;font-size:14px}
 .hl{outline:3px solid var(--cy)!important;outline-offset:3px;animation:hlp 1.1s ease-in-out infinite}
 @keyframes hlp{50%{outline-color:rgba(94,240,210,.2)}}
 .tutb{border:1px solid var(--cy);background:rgba(94,240,210,.1);border-radius:10px;padding:8px 10px;margin-bottom:10px;font-size:15px}.tutb b{color:var(--cy)}
 #obj:empty{display:none}
 @media (max-width:480px){.menu{gap:4px}.menu button{padding:0 9px;font-size:15px}.loc{max-width:none}}
-@media (max-height:520px){#tut{bottom:auto;top:calc(var(--t) + 54px)}.left{top:calc(var(--t) + 58px)}#obj{display:none}#ctx{bottom:calc(var(--b) + 8px)}#stick{width:118px;height:118px}}
+@media (max-height:520px){#cfg{bottom:calc(var(--b) + 150px);right:calc(var(--r) + 52px)}#tut{bottom:auto;top:calc(var(--t) + 54px)}.left{top:calc(var(--t) + 58px)}#obj{display:none}#ctx{bottom:calc(var(--b) + 8px)}#stick{width:118px;height:118px}}
 @media (prefers-reduced-motion:reduce){.hl{animation:none}.mk.tg i{animation:none}.toast{animation:none}}
 </style></head><body>
 <canvas id="gl"></canvas>
@@ -147,6 +148,7 @@ table.st{width:100%;border-collapse:collapse;font-size:15px;margin-top:8px}table
  <div id="tut" class="pe" role="status"><div><small id="tutS"></small><p id="tutT"></p></div><button id="tutX">Skip tutorial</button></div>
  <div id="spool"><span id="spT"></span><div><u id="spU"></u></div></div>
  <button id="ctx"></button>
+ <button id="cfg" aria-label="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg></button>
  <button id="snd" aria-label="Toggle sound"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9z" fill="currentColor"/><path class="w" d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/><path class="x" d="M17 9l5 6M22 9l-5 6"/></svg></button>
  <div id="stick" class="pe"><i></i></div>
  <div id="acts">
@@ -246,6 +248,10 @@ function modCost(k,l){const f=[1,2.2,4.5,8,14][l-1],b=MODS[k][2],c={fer:Math.rou
 const hullValue=(c,t)=>Object.entries(shipCost(c,t)).reduce((a,[k,v])=>a+v*BASEP[k],0);
 const insCost=s=>Math.round(hullValue(s.c,s.t)*BAL.insurance.cost),insPay=s=>Math.round(hullValue(s.c,s.t)*BAL.insurance.pay);
 function shipCost(c,t){const o={};for(const[k,v]of Object.entries(TIERC[t-1]))o[k]=Math.round(v*CF[c]*(1-BAL.skill.engineering*S.sk.engineering));return o}
+
+/* ---------- device preferences (not part of the save) ---------- */
+const PR={cam:'follow'};try{Object.assign(PR,JSON.parse(localStorage.getItem('voiddrift.prefs')||'{}'))}catch(e){}
+const savePrefs=()=>{try{localStorage.setItem('voiddrift.prefs',JSON.stringify(PR))}catch(e){}};
 
 /* ---------- save state ---------- */
 const KEY='voiddrift.save.v1';
@@ -557,8 +563,8 @@ const dockYard=()=>!docked||curSite.t==='trade'?0:curSite.t==='station'?1:S.base
 const shEl=$('#sheet'),shB=$('#shB');let msel=null,shipTab='ship',fsel=-1;const bsel={};
 function openSheet(n){if(!started||dead||hacking)return;sfx('ui');sheet=n;if(n==='map')msel=S.sys;shEl.classList.add('open');render()}
 function closeSheet(){if(!sheet)return;sheet=null;shEl.classList.remove('open');if(docked){docked=false;toast('Undocked')}save();refreshButtons()}
-function render(){$('#shT').textContent={map:'Star map',ship:docked?'Docked · '+(curSite.t==='station'?'Haven station':curSite.t==='trade'?curSite.n:'your base'):'Ship and cargo',skills:'Skills',base:'Base',market:'Market · '+SYS[S.sys].n}[sheet];
- const y=shB.scrollTop;shB.innerHTML=(S.tut>=0&&TUT[S.tut]?`<div class="tutb"><b>First flight ${S.tut+1}/${TUT.length}:</b> ${TUT[S.tut].t}</div>`:'')+{map:rMap,ship:rShip,skills:rSkills,base:rBase,market:rMarket}[sheet]();shB.scrollTop=y;tutShow()}
+function render(){$('#shT').textContent={map:'Star map',ship:docked?'Docked · '+(curSite.t==='station'?'Haven station':curSite.t==='trade'?curSite.n:'your base'):'Ship and cargo',skills:'Skills',settings:'Settings',base:'Base',market:'Market · '+SYS[S.sys].n}[sheet];
+ const y=shB.scrollTop;shB.innerHTML=(S.tut>=0&&TUT[S.tut]?`<div class="tutb"><b>First flight ${S.tut+1}/${TUT.length}:</b> ${TUT[S.tut].t}</div>`:'')+{map:rMap,ship:rShip,skills:rSkills,base:rBase,market:rMarket,settings:rSettings}[sheet]();shB.scrollTop=y;tutShow()}
 const dot=k=>`<i class="dot" style="background:${RES[k][1]}"></i>`;
 const costH=(c,bag)=>'<div class="cost">'+Object.entries(c).map(([k,v])=>`<span class="${bag&&(bag[k]||0)>=v?'':'no'}">${dot(k)}${fmt(v)} ${RES[k][0]}</span>`).join('')+'</div>';
 const resH=(o,empty)=>{const e=Object.entries(o).filter(([,v])=>Math.floor(v)>0);return e.length?'<div class="res">'+e.map(([k,v])=>`<div><span>${dot(k)}${RES[k][0]}</span><b>${fmt(v)}</b></div>`).join('')+'</div>':`<p class="muted">${empty}</p>`};
@@ -570,6 +576,11 @@ function rMap(){const L=[];SYS.forEach((s,i)=>s.links.forEach(j=>{if(j>i)L.push(
   (msel===S.sys?'<span class="muted">You are here</span>':adj?`${ambushChance(msel)?`<span class="muted" style="color:var(--am)">Ambush risk ${pct(ambushChance(msel))}</span>`:''}<button class="act" data-a="jump:${msel}">Jump · ${(BAL.travel.jump*(1-BAL.travel.nav*S.sk.navigation)).toFixed(1)}s</button>`:`<span class="muted">No direct route. Jump via ${m.links.filter(j=>SYS[S.sys].links.includes(j)).map(j=>SYS[j].n).join(' or ')||'another system'}.</span>`)+'</div></div>';
  h+=`<div class="lbl">Sites in ${SYS[S.sys].n}</div>`+(ambushChance(S.sys)?`<p class="muted">Raiders here can pull you out of warp. With your current cargo the risk is <b style="color:var(--am)">${pct(ambushChance(S.sys))}</b> per warp, and more valuable cargo raises it.</p>`:'')+sites(S.sys).map(s=>{const st=S.st[s.id]||{},sy=SYS[S.sys];let note={gate:'Jump gate · arrival point',station:'Dock, storage, market, tier I shipyard',trade:'Market · trade from your cargo hold',planet:'Planet'+(S.base&&S.base.site===s.id?' · your base':!S.base?' · can host a base':''),belt:'Ores: '+[...new Set(sy.ores)].map(k=>RES[k][0]).join(', '),pirate:`${THREAT[sy.th]} hostiles`+(st.cl&&Date.now()-st.cl<BAL.respawn.den?' · cleared':''),relic:`Relic cans · needs Hacking ${HACKREQ[sy.th]}`}[s.t];
   return`<div class="site"><div><b>${s.n}</b><small>${note}</small></div>${curSite&&s.id===curSite.id?'<span class="muted">Here</span>':`<button data-a="warp:${s.id}">Warp</button>`}</div>`}).join('');return h}
+function rSettings(){const o=(a,on,t,d)=>`<button class="${on?'on':''}" data-a="${a}" aria-pressed="${on}">${t}<small>${d}</small></button>`;
+ return`<div class="lbl" style="margin-top:0">Camera</div><div class="opt">${o('cam:follow',PR.cam==='follow','Follow the ship','The camera swings in behind your ship as you fly. Holding the stick sideways turns the ship in a circle, like steering.')}${o('cam:fixed',PR.cam==='fixed','Stay where I put it','The camera only turns when you drag the sky. The stick moves the ship in the direction you push on screen.')}</div>
+ <div class="lbl">Sound</div><div class="opt">${o('snd',!muted,muted?'Sound is off':'Sound is on','Tap to '+(muted?'turn sound effects back on.':'mute all sound effects.'))}</div>
+ <div class="lbl">Tutorial</div><div class="opt">${S.tut>=0?'<p class="muted">The first flight tutorial is running.</p>':o('tut','','Replay the first flight','Walks through flying, warping, mining, docking, selling and the shipyard again.')}</div>
+ <p class="muted">Camera and sound settings are saved on this device.</p>`}
 function rSkills(){let h=`<div class="card"><div class="row"><div><div class="big">${S.sp}</div><div class="muted">skill points to spend</div></div><div style="flex:1;max-width:260px"><div class="bar"><u style="width:${S.xp}%;background:linear-gradient(90deg,#1fb59a,#5ef0d2)"></u><span>${Math.floor(S.xp)} / 100 XP to next point</span></div><div class="muted" style="margin-top:4px;font-size:14px">Earn XP by mining, fighting and hacking. A research lab adds points over time.</div></div></div></div>`;
  for(const[k,[n,d,u]]of Object.entries(SK)){const L=S.sk[k],c=L+1;h+=`<div class="card"><div class="row"><div><h3>${n} ${pips(L)}</h3><div class="muted">${d}</div></div>${L>=5?'<span class="muted">Mastered</span>':`<button class="${S.sp>=c?'act':''}" data-a="train:${k}" ${S.sp>=c?'':'disabled'}>Train · ${c} SP</button>`}</div>`+
   Object.entries(u).map(([lv,t])=>`<div class="unl"><span class="${L>=lv?'ok':''}">Level ${lv}</span>: ${t}</div>`).join('')+'</div>'}return h}
@@ -615,6 +626,7 @@ shB.addEventListener('click',ev=>{const b=ev.target.closest('[data-a]');if(!b||b
  else if(a==='up'){const L=S.base.m[x]+1,c=modCost(x,L);if(L<=5&&(x==='hub'||L<=S.base.m.hub)&&afford(c,S.stores.base)){pay(c,S.stores.base);sfx('coin');S.base.m[x]=L;refreshStats();spawnBase();toast(`${MODS[x][0]} now level ${L}`)}}
  else if(a==='load'){const bag=dockBag(),n=Math.min(Math.floor(bag&&bag[x]||0),Math.floor(ST.cargo-used()));if(n>0){bag[x]-=n;if(bag[x]<1e-6)delete bag[x];S.cargo[x]=(S.cargo[x]||0)+n;sfx('ui');toast(`Loaded ${fmt(n)} ${RES[x][0]} into your hold`)}}
  else if(a==='build'){const t=+y,c=shipCost(x,t),bag=dockBag();if(docked&&afford(c,bag)){pay(c,bag);sfx('dock');S.ships.push({c:x,t,fit:fitArr({c:x,t})});toast(`${CLS[x].n} ${ROM[t-1]} built. Tap Fly this to take it out.`)}}
+ else if(a==='cam'){PR.cam=x;savePrefs();toast(x==='follow'?'Camera follows the ship':'Camera stays where you put it')}else if(a==='snd'){sndB.click()}else if(a==='tut'){S.tut=0;closeSheet();toast('First flight tutorial restarted');return}
  else if(a==='bt'){bsel[x]=+y}else if(a==='tab'){shipTab=x;fsel=-1;shB.scrollTop=0}else if(a==='fs'){fsel=fsel===+x?-1:+x}
  else if(a==='mod'){const c=fitCost(x),bag=dockBag();if(docked&&dockYard()>=FIT[x].y&&afford(c,bag)){pay(c,bag);S.mods[x]=(S.mods[x]||0)+1;sfx('dock');toast(`${FIT[x].n} built. Fit it from the Ship tab.`)}}
  else if(a==='fit'||a==='unfit'){const sh=S.ships[S.cur],i=+x,old=sh.fit[i];if(docked&&curSite.t!=='trade'&&(a==='unfit'||(S.mods[y]>0&&FIT[y].s===slotsOf(sh)[i]))){if(old)S.mods[old]=(S.mods[old]||0)+1;if(a==='fit'){S.mods[y]--;sh.fit[i]=y}else sh.fit[i]=null;fsel=-1;refreshStats();S.hp={h:ST.hull,s:ST.sh};sfx('ui');toast(a==='fit'?`${FIT[y].n} fitted`:`${FIT[old].n} removed and returned to stock`)}}
@@ -688,7 +700,7 @@ function update(dt){const T=now();
  P.vel.lerp(tv3,1-Math.exp(-(warp?1.4:2.4)*dt));P.pos.addScaledVector(P.vel,dt);
  const py=P.yaw;if(dir&&(dir.x||dir.z))P.yaw+=angD(P.yaw,Math.atan2(dir.x,dir.z))*Math.min(1,dt*3.5);
  P.roll=lerp(P.roll,clamp(-angD(py,P.yaw)/Math.max(dt,1e-3)*.35,-.6,.6),Math.min(1,dt*4));
- if(thr>.1&&performance.now()-lastDrag>1500)camYaw+=angD(camYaw,P.yaw)*Math.min(1,dt*(warp?2:.9));
+ if(thr>.1&&(warp||PR.cam==='follow'&&performance.now()-lastDrag>1500))camYaw+=angD(camYaw,P.yaw)*Math.min(1,dt*(warp?2:.9));
  // collisions and bounds
  for(const e of ents)if(e.k==='rock'||e.k==='dock'||e.k==='base'){const d=tv.copy(P.pos).sub(e.obj.position),L=d.length(),mn=e.r+3;if(L<mn&&L>0)P.pos.addScaledVector(d,(mn-L)/L)}
  if(planetCol){const d=tv.copy(P.pos).sub(planetCol.c),L=d.length();if(L<planetCol.r)P.pos.addScaledVector(d,(planetCol.r-L)/L)}
@@ -752,6 +764,7 @@ let lp=Date.now();setInterval(()=>{const n=Date.now();if(started)passive((n-lp)/
 setInterval(()=>{if(started)save()},5000);
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&started)save()});
 const hasSave=S.stats.ore>0||S.ships.length>1||!!S.base;if(hasSave)$('#go').textContent='Resume flight';
+$('#cfg').addEventListener('click',()=>sheet==='settings'?closeSheet():openSheet('settings'));
 const sndB=$('#snd');sndB.classList.toggle('off',muted);
 sndB.addEventListener('click',()=>{aInit();muted=!muted;try{localStorage.setItem('voiddrift.mute',muted?'1':'0')}catch(e){}sndB.classList.toggle('off',muted);if(AC){AC.resume&&AC.resume();MG.gain.setTargetAtTime(muted?0:.55,AC.currentTime,.05)}});
 document.addEventListener('visibilitychange',()=>{if(!AC)return;if(document.hidden)AC.suspend();else AC.resume()});
