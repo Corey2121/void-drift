@@ -11,6 +11,7 @@ import {refreshButtons} from './actions.js';
 import {hopsFrom,nextHop,siteName,mTitle,boardOffers,mDeliver,isBoard} from './missions.js';
 import {TUT,tutShow,toast} from './tutorial.js';
 import {sndB} from './main.js';
+import {cloudH,cloudAct} from './cloud.js';
 /* ---------- context action, docking, base ---------- */
 export const ctxB=$('#ctx');export let ctxMode='';
 export function ctxTick(){if(!curSite)return;let m='',t='';const s=curSite,d=ents.find(e=>e.k==='dock'||e.k==='base');
@@ -63,7 +64,8 @@ export function rSettings(){const o=(a,on,t,d)=>`<button class="${on?'on':''}" d
  <div class="lbl">Tutorial</div><div class="opt">${S.tut>=0?'<p class="muted">The first flight tutorial is running.</p>':o('tut','','Replay the first flight','Walks through flying, warping, mining, docking, selling and the shipyard again.')}</div>
  <div class="lbl">Graphics</div><div class="opt">${o('gfx:auto',PR.gfx==='auto','Automatic',`Lowers detail when the frame rate drops. Now at ${QL[qLvl].n.toLowerCase()} detail${fpsLast?`, ${Math.round(fpsLast)} fps`:''}.`)}${o('gfx:high',PR.gfx==='high','High detail','Sharpest picture, for fast phones.')}${o('gfx:low',PR.gfx==='low','Low detail','Lower resolution and fewer dust particles, for older phones.')}</div>${PR.aa===false?'<p class="muted">Antialiasing was turned off to save power. <button data-a="aa">Turn it back on</button> (takes effect next launch)</p>':''}
  <div class="lbl">Effects</div><div class="opt">${o('fx:full',PR.fx!=='low','Full effects','Engine trails, hit sparks, mining debris and explosion debris.')}${o('fx:low',PR.fx==='low','Reduced effects','Fewer particles, for older or slower phones.')}</div>
- <p class="muted">Camera, music, sound and effects settings are saved on this device.</p>`}
+ <p class="muted">Camera, music, sound and effects settings are saved on this device.</p>
+ <div class="lbl" style="font-size:20px;margin-top:22px">Saves</div>${cloudH()}`}
 export function rSkills(){let h=`<div class="card"><div class="row"><div><div class="big">${S.sp}</div><div class="muted">skill points to spend</div></div><div style="flex:1;max-width:260px"><div class="bar"><u style="width:${S.xp}%;background:linear-gradient(90deg,#1fb59a,#5ef0d2)"></u><span>${Math.floor(S.xp)} / 100 XP to next point</span></div><div class="muted" style="margin-top:4px;font-size:14px">Earn XP by mining, fighting and hacking. A research lab adds points over time.</div></div></div></div>`;
  for(const[k,[n,d,u]]of Object.entries(SK)){const L=S.sk[k],c=L+1;h+=`<div class="card"><div class="row"><div><h3>${n} ${pips(L)}</h3><div class="muted">${d}</div></div>${L>=5?'<span class="muted">Mastered</span>':`<button class="${S.sp>=c?'act':''}" data-a="train:${k}" ${S.sp>=c?'':'disabled'}>Train · ${c} SP</button>`}</div>`+
   Object.entries(u).map(([lv,t])=>`<div class="unl"><span class="${L>=lv?'ok':''}">Level ${lv}</span>: ${t}</div>`).join('')+'</div>'}return h}
@@ -115,7 +117,7 @@ shB.addEventListener('click',ev=>{const b=ev.target.closest('[data-a]');if(!b||b
  else if(a==='up'){const L=S.base.m[x]+1,c=modCost(x,L);if(L<=5&&(x==='hub'||L<=S.base.m.hub)&&payCr(c,S.stores.base)){sfx('coin');S.base.m[x]=L;refreshStats();spawnBase();toast(`${MODS[x][0]} now level ${L}`)}}
  else if(a==='load'){const bag=dockBag(),n=Math.min(Math.floor(bag&&bag[x]||0),Math.floor(ST.cargo-used()));if(n>0){bag[x]-=n;if(bag[x]<1e-6)delete bag[x];S.cargo[x]=(S.cargo[x]||0)+n;sfx('ui');toast(`Loaded ${fmt(n)} ${RES[x][0]} into your hold`)}}
  else if(a==='build'){const t=+y,c=shipCost(x,t),bag=dockBag();if(G.docked&&dockYard()>=t&&S.sk.engineering>=t-1&&payCr(c,bag)){sfx('dock');S.ships.push({c:x,t,fit:fitArr({c:x,t})});toast(`${CLS[x].n} ${ROM[t-1]} built. Tap Fly this to take it out.`)}}
- else if(a==='gfx'){PR.gfx=x;if(x==='auto')PR.ql=0;applyQ(x==='high'?0:x==='low'?3:0);savePrefs()}else if(a==='aa'){PR.aa=true;savePrefs();toast('Antialiasing returns next time you launch')}else if(a==='fx'){PR.fx=x;savePrefs();toast(x==='low'?'Reduced effects':'Full effects')}else if(a==='cam'){PR.cam=x;savePrefs();toast(x==='follow'?'Camera follows the ship':'Camera stays where you put it')}else if(a==='snd'){sndB.click()}else if(a==='tut'){S.tut=0;closeSheet();toast('First flight tutorial restarted');return}
+ else if(a==='gfx'){PR.gfx=x;if(x==='auto')PR.ql=0;applyQ(x==='high'?0:x==='low'?3:0);savePrefs()}else if(a==='cl'){cloudAct(x)}else if(a==='aa'){PR.aa=true;savePrefs();toast('Antialiasing returns next time you launch')}else if(a==='fx'){PR.fx=x;savePrefs();toast(x==='low'?'Reduced effects':'Full effects')}else if(a==='cam'){PR.cam=x;savePrefs();toast(x==='follow'?'Camera follows the ship':'Camera stays where you put it')}else if(a==='snd'){sndB.click()}else if(a==='tut'){S.tut=0;closeSheet();toast('First flight tutorial restarted');return}
  else if(a==='mis'){G.sheet='missions';shB.scrollTop=0}
  else if(a==='mtake'){const id=b.dataset.a.slice(6),m=isBoard()&&boardOffers(S.site).find(o=>o.id===id);if(m&&S.missions.length<BAL.missions.active){S.missions.push(m);S.mtaken=S.mtaken.concat(id).slice(-40);sfx('coin');toast('Mission accepted: '+mTitle(m))}}
  else if(a==='mdrop'){const m=S.missions[+x];if(m){S.missions.splice(+x,1);toast('Mission abandoned')}}

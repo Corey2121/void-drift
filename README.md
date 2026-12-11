@@ -46,6 +46,7 @@ New pilots get a seven-step guided first flight (fly, look around, warp, mine, d
 - **Market:** prices differ by system and drift over time. Trade posts buy and sell from your cargo hold, while Haven station and your base trade with their own storage. You hear prices from neighbouring systems for free; market intel shows every system for 30 minutes.
 - **Spending credits:** besides trading and insurance, the broker covers missing materials for ship, module and base builds at the local price plus 25%, repair drones fix your hull in the field when no hostiles are on you, and paint jobs change your ship's colours.
 - **Effects:** engine trails, hit sparks with a shield bubble or hull flash, mining debris, a dashed amber cursor when your target is out of range, and explosions with flying debris. Settings has a reduced-effects mode for slower phones.
+- **Saves:** progress saves to the browser automatically. Played at the game's claude.ai link, it also keeps a cloud save tied to your claude.ai sign-in, in storage private to you, and uploads every minute while you play. A new device loads the cloud save; if two devices have different progress, the game asks which to keep rather than overwriting either. Starting a new pilot never replaces the cloud save without asking. Settings can also show a save code or download a save file, and import either, so progress can move between browsers anywhere. Imported saves are checked and rebuilt from known fields before they load.
 - **Sound and music:** all effects are synthesized with Web Audio. A generated score grows darker in dangerous systems and adds a beat during combat; it has its own volume in Settings and follows the mute button.
 - **Performance:** in Automatic graphics mode the game lowers resolution and dust detail when the frame rate stays below 45 fps, and remembers the level for the next launch. Labels update less often, and tracers, explosions and debris reuse pooled objects.
 
@@ -81,6 +82,7 @@ It reads the tables straight from `src/data.js` and `src/economy.js` and prints 
 | `tutorial.js` | The guided first flight and toasts |
 | `input.js` | Touch, mouse and keyboard |
 | `sim.js` | The per-frame simulation, HUD, camera and render loop |
+| `cloud.js` | Cloud saves, save codes and save files |
 | `main.js` | Boot, timers and the launch screen |
 
 Two conventions keep this working:

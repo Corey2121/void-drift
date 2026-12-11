@@ -1,6 +1,6 @@
 // Device preferences and the save game.
 import './data.js'; // load order: see README, "Code layout"
-import {RES,CLS,BAL,MR,CDMAX,FIT,fitArr} from './data.js';
+import {RES,SYS,sites,CLS,BAL,MR,CDMAX,FIT,PAINT,fitArr} from './data.js';
 import {sfx} from './audio.js';
 import {toast} from './tutorial.js';
 /* ---------- device preferences (not part of the save) ---------- */
@@ -14,6 +14,21 @@ export function load(){try{const o=JSON.parse(localStorage.getItem(KEY)||'null')
 export function migrate(o){if(o.store){o.stores={haven:{},base:{}};o.stores[o.base?'base':'haven']=o.store;delete o.store}o.stores.haven=o.stores.haven||{};o.stores.base=o.stores.base||{};if(o.hp&&!(o.hp.h>0))o.hp=null;o.mods=o.mods||{};o.paints=o.paints||[0];o.intel=o.intel||0;o.missions=o.missions||[];o.mtaken=o.mtaken||[];for(const sh of o.ships)fitArr(sh);return o}
 export let S=migrate(load());
 export const newSave=()=>{S=migrate(DEF())};
+export const replaceSave=o=>{S=migrate(o)};
+// checks a save that came from outside this browser (cloud, save code, file) and rebuilds it from known fields only,
+// so a damaged or hand-edited save can't break the game or inject markup; returns null if it isn't a save
+export function normalize(o){if(!o||typeof o!=='object'||o.v!==1||!Array.isArray(o.ships))return null;
+ const d=DEF(),num=(v,f=0)=>Number.isFinite(+v)?+v:f,obj=v=>v&&typeof v==='object'&&!Array.isArray(v)?v:{},okSite=id=>{if(typeof id!=='string'||!/^\d+:\d+$/.test(id))return false;const[a,b]=id.split(':').map(Number);return!!(SYS[a]&&sites(a)[b])};
+ const bag=b=>{const r={};b=obj(b);for(const k in RES)if(num(b[k])>0)r[k]=num(b[k]);return r},lvl=v=>Math.max(0,Math.min(5,num(v)|0));
+ const ships=o.ships.filter(s=>s&&CLS[s.c]&&num(s.t)>=1&&num(s.t)<=5).map(s=>({c:s.c,t:num(s.t)|0,fit:Array.isArray(s.fit)?s.fit.map(f=>FIT[f]?f:null):[],ins:!!s.ins,p:PAINT[s.p]?num(s.p)|0:0}));if(!ships.length)return null;
+ const sk={},stats={},mods={},acc={},st={};for(const k in d.sk)sk[k]=lvl(obj(o.sk)[k]);for(const k in d.stats)stats[k]=Math.max(0,num(obj(o.stats)[k]));
+ for(const k in FIT)if(num(obj(o.mods)[k])>0)mods[k]=num(o.mods[k])|0;for(const[k,v]of Object.entries(obj(o.acc)))if(Number.isFinite(v))acc[k]=v;
+ for(const[k,v]of Object.entries(obj(o.st)))if(/^\d+:\d+$/.test(k))st[k]=obj(v);
+ let base=null;if(o.base&&okSite(o.base.site)){const m={};for(const k of['hub','ref','yard','lab','def'])m[k]=lvl(obj(o.base.m)[k]);m.hub=Math.max(1,m.hub);base={site:o.base.site,n:String(o.base.n||'Base').replace(/[<>&"'`]/g,'').slice(0,40),m}}
+ const missions=(Array.isArray(o.missions)?o.missions:[]).filter(m=>m&&['deliver','clear','relic'].includes(m.type)&&okSite(m.site)&&(m.type!=='deliver'||RES[m.k])).slice(0,BAL.missions.active)
+  .map(m=>({id:String(m.id),type:m.type,site:m.site,si:+m.site.split(':')[0],...(m.type==='deliver'?{k:m.k,n:Math.max(1,num(m.n,1)|0)}:{}),rew:Math.max(0,num(m.rew)),xp:Math.max(0,num(m.xp))}));
+ return{...d,cargo:bag(o.cargo),stores:{haven:bag(obj(o.stores).haven),base:bag(obj(o.stores).base)},mods,sk,sp:Math.max(0,num(o.sp)|0),xp:Math.max(0,num(o.xp)),ships,cur:Math.min(ships.length-1,Math.max(0,num(o.cur)|0)),
+  site:okSite(o.site)?o.site:d.site,base,hp:null,last:Date.now(),acc,st,stats,cr:Math.max(0,num(o.cr)),tut:-1,missions,mtaken:Array.isArray(o.mtaken)?o.mtaken.map(String).slice(-40):[],paints:Array.isArray(o.paints)?[...new Set([0,...o.paints.filter(i=>PAINT[i]).map(i=>i|0)])]:[0],intel:num(o.intel)}}
 export function save(){S.last=Date.now();try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
 export let ST;
 export function stats(sh){const o=baseStats(sh);for(const f of sh.fit||[])if(f&&FIT[f])FIT[f].f(o);return o}

@@ -9,7 +9,7 @@ import {world,mis,target,dead,P,tv,tv2,select,nearest} from './world.js';
 import {startHack} from './hack.js';
 import {toast} from './tutorial.js';
 /* ---------- abilities ---------- */
-export function act(a){if(!G.started||dead||G.sheet||G.hacking)return;
+export function act(a){if(!G.started||dead||G.sheet||G.hacking||G.paused)return;
  if(a==='fire'){G.firing=!G.firing;if(G.firing&&(!target||target.k!=='enemy')){const n=nearest('enemy',700);if(n)select(n);else{G.firing=false;toast('No hostiles on scan')}}}
  else if(a==='mine'){G.mining=!G.mining;if(G.mining){if(!target||target.k!=='rock'){const n=nearest('rock',500);if(n)select(n);else{G.mining=false;toast('No asteroids here. Warp to a belt from the Map.')}}if(G.mining&&used()>=ST.cargo-.01){G.mining=false;toast('Cargo hold full. Dock to unload.')}}}
  else if(a==='hack'){const t=target&&target.k==='can'?target:nearest('can',700);if(!t)toast('No relic cans here. Warp to a derelict relay.');else{select(t);const req=HACKREQ[SYS[S.sys].th];if(S.sk.hacking<req)toast(`Relics here need Hacking ${req}`);else if(P.pos.distanceTo(t.obj.position)>HR)G.auto={e:t,r:HR*.7,then:'hack'};else startHack(t)}}
