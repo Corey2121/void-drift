@@ -12,9 +12,33 @@ npm run dev      # local server with live reload at http://localhost:5173
 npm run build    # one self-contained page at dist/index.html
 ```
 
-`dist/index.html` has every script and style inlined, so it can be opened straight from disk or published as a single page. It loads Three.js r128 from cdnjs, so it needs an internet connection. Progress saves to the browser's local storage.
+`dist/index.html` has every script and style inlined, so it can be opened straight from disk or published as a single page. Three.js and the fonts are bundled into it, so it plays offline. Progress saves to the browser's local storage.
 
 New pilots get a seven-step guided first flight (fly, look around, warp, mine, dock, sell, open the shipyard). It can be skipped, and replayed from the start screen.
+
+## Phone apps
+
+The same page is wrapped as an iOS and Android app with [Capacitor](https://capacitorjs.com). The `android/` and `ios/` folders are the native projects; `capacitor.config.json` sets the app id (`io.github.corey2121.voiddrift`, change it before publishing under your own name), the app name and the splash screen.
+
+Building the apps needs Node.js 24 or later, [Android Studio](https://developer.android.com/studio) with the Android SDK for Android, and a Mac with Xcode for iOS. Then:
+
+```
+npm run android  # builds the page, copies it into both projects, opens Android Studio
+npm run ios      # the same, then opens Xcode
+npm run cap:sync # build and copy only
+```
+
+Run or archive the app from Android Studio or Xcode. After changing the game, run `npm run cap:sync` (or either command above) so the apps get the new page.
+
+The app icon and splash screen are made from `resources/icon.png`, `icon-foreground.png`, `icon-background.png` (1024×1024) and `splash.png` (2732×2732). After editing them, run `npm run assets` to regenerate every size.
+
+In the app, the game:
+
+- pauses and saves when you switch away, and quiets the audio until you return;
+- vibrates on hits and explosions (Settings, Sound; the phone's browser does this too where it supports vibration);
+- uses Android's back button to close the open sheet or puzzle, then pause, then leave the app.
+
+Cloud saves need the Claude sign-in that the published page has, so in the app progress stays on the device; use a save code from Settings to move a pilot between the app and the page.
 
 ## Controls
 
@@ -83,6 +107,7 @@ It reads the tables straight from `src/data.js` and `src/economy.js` and prints 
 | `input.js` | Touch, mouse and keyboard |
 | `sim.js` | The per-frame simulation, HUD, camera and render loop |
 | `cloud.js` | Cloud saves, save codes and save files |
+| `native.js` | Vibration, pausing when the game is hidden, and the phone app's back button and splash screen |
 | `main.js` | Boot, timers and the launch screen |
 
 Two conventions keep this working:

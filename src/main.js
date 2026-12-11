@@ -1,5 +1,5 @@
 // Boot: offline production, timers and the launch screen.
-import './cloud.js'; // load order: see README, "Code layout"
+import './native.js'; // load order: see README, "Code layout"
 import {$,fmt,G} from './util.js';
 import {RES,BAL} from './data.js';
 import {KEY,S,newSave,save,refreshStats,passive} from './save.js';
@@ -10,6 +10,7 @@ import {openSheet,closeSheet} from './ui.js';
 import {tutShow,toast} from './tutorial.js';
 import {loop} from './sim.js';
 import {cloudInit,cloudNewPilot} from './cloud.js';
+import {hideSplash} from './native.js';
 /* ---------- boot ---------- */
 export const before=JSON.stringify(S.stores.base),away=Math.min((Date.now()-(S.last||Date.now()))/1000,BAL.base.offlineCap);if(away>60)passive(away);
 export let awayMsg='';if(away>60&&S.base){const b=JSON.parse(before),g=Object.entries(S.stores.base).map(([k,v])=>[k,v-(b[k]||0)]).filter(([,v])=>v>0);if(g.length)awayMsg='While you were away your refinery stored '+g.map(([k,v])=>`${fmt(v)} ${RES[k][0]}`).join(', ')}
@@ -28,4 +29,4 @@ $('#tutR').addEventListener('click',()=>{S.tut=0;$('#go').click()});
 export let rs=0;$('#reset').addEventListener('click',()=>{if(!rs){rs=1;$('#reset').textContent='Tap again to erase progress';setTimeout(()=>{rs=0;$('#reset').textContent='New pilot'},3000);return}
  try{localStorage.removeItem(KEY)}catch(e){}newSave();cloudNewPilot();$('#tutR').hidden=true;refreshStats();setShip();loadSite(S.site);refreshButtons();rs=0;$('#reset').textContent='New pilot';$('#go').textContent='Launch'});
 requestAnimationFrame(loop);
-cloudInit();
+cloudInit();hideSplash();

@@ -5,6 +5,7 @@ import {gl,cam} from './render.js';
 import {ents,select} from './world.js';
 import {act} from './actions.js';
 import {openSheet,closeSheet} from './ui.js';
+import * as THREE from 'three';
 /* ---------- input ---------- */
 export const joy={x:0,y:0},K={},stick=$('#stick'),knob=stick.querySelector('i');export let jid=null;
 export function jmv(e){const r=stick.getBoundingClientRect();let x=(e.clientX-r.left-r.width/2)/(r.width/2),y=(e.clientY-r.top-r.height/2)/(r.height/2);const m=Math.hypot(x,y);if(m>1){x/=m;y/=m}joy.x=x;joy.y=y;knob.style.transform=`translate(${x*40}px,${y*40}px)`}

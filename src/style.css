@@ -129,3 +129,4 @@ table.st{width:100%;border-collapse:collapse;font-size:15px;margin-top:8px}table
 .cqo{display:flex;flex-direction:column;gap:6px;border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-top:10px}.cqo span{color:var(--dim);font-size:15px}
 textarea.code{width:100%;margin:8px 0 4px;background:rgba(255,255,255,.04);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:8px;font:13px/1.35 ui-monospace,Menlo,monospace;resize:vertical;user-select:text;-webkit-user-select:text;touch-action:auto}
 .filebtn{position:relative;display:inline-flex;align-items:center;min-height:44px;padding:0 14px;border:1px solid var(--line);border-radius:10px;cursor:pointer;font-weight:600}.filebtn input{position:absolute;inset:0;opacity:0;cursor:pointer}
+#pz{z-index:25;background:rgba(2,6,10,.8)}

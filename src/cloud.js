@@ -9,6 +9,7 @@ import {setShip,loadSite} from './world.js';
 import {refreshButtons} from './actions.js';
 import {render} from './ui.js';
 import {toast} from './tutorial.js';
+import {native} from './native.js';
 
 const META_KEY='voiddrift.cloud',DEV_KEY='voiddrift.device';
 // a random id for this browser, so a device can tell its own uploads from another device's
@@ -97,14 +98,14 @@ export function cloudAct(x){
 // the Saves part of the Settings sheet
 export function cloudH(){const b=(a,t,cls='')=>`<button class="${cls}" data-a="cl:${a}">${t}</button>`;
  let st;
- if(CL.state==='none')st='<p class="muted">Cloud saves work when you play at the game’s claude.ai link: your claude.ai sign-in keeps your progress on every device. Here, use a save code or file to move progress by hand.</p>';
+ if(CL.state==='none')st=native?'<p class="muted">The app keeps your progress on this phone. To move it to or from the claude.ai version of the game, use a save code.</p>':'<p class="muted">Cloud saves work when you play at the game’s claude.ai link: your claude.ai sign-in keeps your progress on every device. Here, use a save code or file to move progress by hand.</p>';
  else if(CL.state==='connecting')st='<p class="muted">Connecting to your cloud save…</p>';
  else if(CL.state==='off')st=`<p class="muted">${CL.msg}</p>`;
  else if(CL.state==='error')st=`<p class="muted">${CL.msg}</p><div class="btns" style="justify-content:flex-start">${b('sync','Try again')}</div>`;
  else if(CL.state==='synced')st=`<p class="muted">Saved to your claude.ai account${CL.at?`, last at ${when(CL.at)}`:''}. Progress uploads every minute while you play.</p><div class="btns" style="justify-content:flex-start">${b('sync','Save to cloud now')}</div>`;
  else st=`<p class="muted">${CL.why}</p><div class="card"><b>Cloud save</b><div class="muted">${CL.cloud?`Saved ${when(CL.cloud.t)}: ${summary(CL.cloud.o)}`:''}</div><div class="btns" style="justify-content:flex-start;margin-top:6px">${b('use','Load the cloud save','act')}</div></div><div class="card"><b>This device</b><div class="muted">${summary(S)}</div><div class="btns" style="justify-content:flex-start;margin-top:6px">${b('keep','Keep this and replace the cloud save')}</div></div>`;
- let h=`<div class="lbl">Cloud save</div>${st}<div class="lbl">Move a save by hand</div><div class="btns" style="justify-content:flex-start">${b('code',CL.code?'Hide save code':'Show save code')}${b('dl','Download save file')}</div>`;
+ let h=`<div class="lbl">Cloud save</div>${st}<div class="lbl">Move a save by hand</div><div class="btns" style="justify-content:flex-start">${b('code',CL.code?'Hide save code':'Show save code')}${native?'':b('dl','Download save file')}</div>`;
  if(CL.code)h+=`<textarea id="expT" class="code" readonly rows="3" aria-label="Save code">${CL.code}</textarea><div class="btns" style="justify-content:flex-start">${b('copy','Copy code')}</div>`;
- h+=`<textarea id="impT" class="code" rows="2" placeholder="Paste a save code here" aria-label="Save code to import"></textarea><div class="btns" style="justify-content:flex-start">${b('imp','Import code')}<label class="filebtn">Load a save file<input type="file" id="impF" accept=".json,application/json,text/plain"></label></div>`;
+ h+=`<textarea id="impT" class="code" rows="2" placeholder="Paste a save code here" aria-label="Save code to import"></textarea><div class="btns" style="justify-content:flex-start">${b('imp','Import code')}${native?'':'<label class="filebtn">Load a save file<input type="file" id="impF" accept=".json,application/json,text/plain"></label>'}</div>`;
  if(CL.pending)h+=`<div class="card" style="border-color:var(--am)"><b>Replace your current progress?</b><div class="muted">The imported save has ${summary(CL.pending)}. Your current progress will be lost${CL.state==='synced'?', and the cloud save replaced':''}.</div><div class="btns" style="justify-content:flex-start;margin-top:6px">${b('ok','Replace','act')}${b('no','Cancel')}</div></div>`;
  return h}

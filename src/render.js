@@ -4,6 +4,7 @@ import {$,PI,rnd,lerp,mul,hash,G} from './util.js';
 import {RES,SYS,CLS,HULLC} from './data.js';
 import {PR,savePrefs,S} from './save.js';
 import {dead} from './world.js';
+import * as THREE from 'three';
 /* ---------- three.js setup ---------- */
 export const gl=$('#gl'),R=new THREE.WebGLRenderer({canvas:gl,antialias:PR.aa!==false,powerPreference:'high-performance'});
 // graphics detail: pixel ratio and dust count. Auto mode steps down when the frame rate stays low, and remembers it for next launch

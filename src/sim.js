@@ -81,7 +81,7 @@ export function updCam(){const tx=P.pos.x,ty=P.pos.y+1.6,tz=P.pos.z,cp=Math.cos(
  if(Math.abs(cam.fov-G.fovT)>.05){cam.fov=lerp(cam.fov,G.fovT,.15);cam.updateProjectionMatrix()}}
 export let last=performance.now(),ctxT=0;
 export function loop(t){requestAnimationFrame(loop);const raw=(t-last)/1000,dt=Math.min(.05,raw);last=t;fpsTick(raw);
- if(G.started&&!G.sheet&&!G.hacking&&!G.paused&&!dead)update(dt);else if(!G.started)G.camYaw+=dt*.07;
+ if(G.started&&!G.sheet&&!G.hacking&&!G.paused&&!G.pz&&!dead)update(dt);else if(!G.started)G.camYaw+=dt*.07;
  runFx(dt);hTick(dt);
  shipObj.position.copy(P.pos);shipObj.rotation.set(0,P.yaw,P.roll);const th=Math.min(1,P.vel.length()/Math.max(1,ST.spd));for(const s of shipObj.userData.gl)s.scale.setScalar(1.4+th*2.4+(P.boost>0?2:0));
  if(G.started&&!dead&&!G.sheet&&!G.hacking&&th>.08){G.trailT+=dt*30*FXK();while(G.trailT>=1){G.trailT--;for(const s of shipObj.userData.gl){s.getWorldPosition(tv5);emit(tv5.x,tv5.y,tv5.z,(rnd()-.5)*.6,(rnd()-.5)*.6,(rnd()-.5)*.6,.45+rnd()*.25,P.boost>0?0xffd08a:0x7fe8ff,(.45+th*.45)*shipObj.scale.x,.1,.22,1.5)}}}

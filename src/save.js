@@ -4,7 +4,7 @@ import {RES,SYS,sites,CLS,BAL,MR,CDMAX,FIT,PAINT,fitArr} from './data.js';
 import {sfx} from './audio.js';
 import {toast} from './tutorial.js';
 /* ---------- device preferences (not part of the save) ---------- */
-export const PR={cam:'follow',fx:'full',music:.6,gfx:'auto',ql:0,aa:true};try{Object.assign(PR,JSON.parse(localStorage.getItem('voiddrift.prefs')||'{}'))}catch(e){}
+export const PR={cam:'follow',fx:'full',music:.6,gfx:'auto',ql:0,aa:true,vib:true};try{Object.assign(PR,JSON.parse(localStorage.getItem('voiddrift.prefs')||'{}'))}catch(e){}
 export const savePrefs=()=>{try{localStorage.setItem('voiddrift.prefs',JSON.stringify(PR))}catch(e){}};
 
 /* ---------- save state ---------- */

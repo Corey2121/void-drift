@@ -4,8 +4,6 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>Void Drift</title>
 <meta name="claude:search" content="Void Drift is a mobile 3D space sandbox game played in third person. Pilots warp between sites and jump between star systems to mine asteroids, fight raider ships, hack relic cans in a grid puzzle, and build and upgrade a planetary base. Ore builds ships in five tiers and base modules, and a skill tree unlocks abilities like boost, missile salvo and shield overcharge. A space trading and mining game with touch joystick controls.">
-<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@500;700&family=Saira:wght@400;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/src/style.css"></head><body>
 <canvas id="gl"></canvas>
 <div id="marks"></div>
@@ -37,6 +35,7 @@
 <div id="hit"></div>
 <div id="sheet" class="ov"><div class="sh"><header><h2 id="shT"></h2><button id="shX">Close</button></header><div id="shB"></div></div></div>
 <div id="hack" class="ov"><div class="hk"><div class="row"><h2>Relic breach</h2><span id="hI"></span></div><div class="bar" id="hBar"><u style="background:linear-gradient(90deg,#1fb59a,#5ef0d2)"></u><span>Integrity</span></div><div id="hg"></div><div id="hint"></div><div class="row"><span class="muted" id="hF">Numbers show steps to the core.</span><button id="hX">Disconnect</button></div></div></div>
+<div id="pz" class="ov" role="dialog" aria-modal="true" aria-labelledby="pzH"><div class="hk" style="text-align:center"><h2 id="pzH">Paused</h2><p class="muted">Your progress is saved.</p><button class="act" id="pzGo" style="min-width:160px">Resume</button></div></div>
 <div id="cq" class="ov" role="dialog" aria-modal="true" aria-labelledby="cqH"><div class="hk"><h2 id="cqH">Which save do you want?</h2><p class="muted" id="cqW"></p><div class="cqo"><b>Cloud save</b><span id="cqC"></span><button class="act" id="cqUse">Load the cloud save</button></div><div class="cqo"><b>This device</b><span id="cqL"></span><button id="cqKeep">Keep this and replace the cloud save</button></div></div></div>
 <div id="dead" class="ov"><h2>Hull breached</h2><p class="muted" id="deadM">Cargo lost. Recovering your ship…</p></div>
 <div id="fade"></div>
@@ -52,6 +51,5 @@
  </ul>
  <div class="row"><button class="act" id="go">Launch</button><button id="tutR" hidden>Replay tutorial</button><button id="reset">New pilot</button></div>
 </div></div>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script type="module" src="/src/main.js"></script>
 </body></html>

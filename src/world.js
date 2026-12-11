@@ -10,6 +10,8 @@ import {refreshButtons} from './actions.js';
 import {ctxTick,closeSheet} from './ui.js';
 import {mEvent} from './missions.js';
 import {toast} from './tutorial.js';
+import * as THREE from 'three';
+import {vibe} from './native.js';
 /* ---------- world ---------- */
 export const world=new THREE.Group();scene.add(world);
 export let ents=[],fx=[],mis=[],target=null;G.firing=false;G.mining=false;G.auto=null;G.warp=null;export let dead=false;G.docked=false;G.started=false;G.sheet=null;G.hacking=null;export let curSite=null,planetCol=null;G.fovT=62;
@@ -119,14 +121,14 @@ export const hitEl=$('#hit');export let hitT=0;
 export function hitFxP(from,sh){const r=4.6*shipObj.scale.x;tv5.copy(from||P.pos).sub(P.pos);if(tv5.lengthSq()<1e-6)tv5.set(0,0,1);tv5.normalize();
  if(sh){bub.material.opacity=.2;bub.rotation.set(rnd()*6,rnd()*6,0);burst(P.pos.x+tv5.x*r,P.pos.y+tv5.y*r,P.pos.z+tv5.z*r,Math.round(7*FXK()),9,0x7ff6ff,.3,.9,.1,4)}
  else{flashObj(shipObj);burst(P.pos.x+tv5.x*2,P.pos.y+tv5.y*2,P.pos.z+tv5.z*2,Math.round(12*FXK()),16,0xff9a40,.45,1,.15,3)}}
-export function hurt(d,from){if(dead||!G.started)return;P.lastHit=now();S.hp.s-=d;hitFxP(from,S.hp.s>=0);if(S.hp.s<0){S.hp.h+=S.hp.s;S.hp.s=0;hitEl.style.opacity=.8;clearTimeout(hitT);hitT=setTimeout(()=>hitEl.style.opacity=0,180)}{const tt=performance.now();if(tt-G.lastHs>120){G.lastHs=tt;sfx(S.hp.s>0?'shield':'hull')}}if(S.hp.h<=0)die()}
+export function hurt(d,from){if(dead||!G.started)return;P.lastHit=now();S.hp.s-=d;hitFxP(from,S.hp.s>=0);vibe(S.hp.s>=0?'light':'medium');if(S.hp.s<0){S.hp.h+=S.hp.s;S.hp.s=0;hitEl.style.opacity=.8;clearTimeout(hitT);hitT=setTimeout(()=>hitEl.style.opacity=0,180)}{const tt=performance.now();if(tt-G.lastHs>120){G.lastHs=tt;sfx(S.hp.s>0?'shield':'hull')}}if(S.hp.h<=0)die()}
 export function hitE(e,d){if(!ents.includes(e))return;e.hp-=d;flashObj(e.obj);{const o=e.obj.position;tv5.copy(P.pos).sub(o).normalize().multiplyScalar(e.r*.6).add(o);burst(tv5.x,tv5.y,tv5.z,Math.round(7*FXK()),18,0xffb060,.35,.9,.1,3)}for(const o of ents)if(o.k==='enemy'&&o.obj.position.distanceTo(e.obj.position)<220)o.agg=true;if(e.hp<=0)kill(e)}
-export function kill(e){boom(e.obj.position,e.th>=3?2.2:1.5);removeEnt(e);const L=BAL.loot,lm=(BAL.roles[e.role]||{}).loot||1,s=Math.round((L.sal+e.th*L.salTh)*(.7+rnd()*.6)*lm);const got=addCargo('sal',s),bty=(L.bounty+e.th*L.bountyTh)*lm;if(e.role==='boss'){const rl=addCargo('rel',2+e.th);if(rl)toast(`The warlord's hold had ${rl} Relic data`)}
+export function kill(e){boom(e.obj.position,e.th>=3?2.2:1.5);vibe('heavy');removeEnt(e);const L=BAL.loot,lm=(BAL.roles[e.role]||{}).loot||1,s=Math.round((L.sal+e.th*L.salTh)*(.7+rnd()*.6)*lm);const got=addCargo('sal',s),bty=(L.bounty+e.th*L.bountyTh)*lm;if(e.role==='boss'){const rl=addCargo('rel',2+e.th);if(rl)toast(`The warlord's hold had ${rl} Relic data`)}
  if(e.role==='hauler'){const os=SYS[S.sys].ores,ore=os[os.length-1],n=addCargo(ore,BAL.events.haulOre+BAL.events.haulOreTh*e.th),rl=addCargo('rel',1+e.th);toast(`Convoy hauler cracked open: +${fmt(n)} ${RES[ore][0]}`+(rl?`, +${rl} Relic data`:''))}S.cr+=bty;gainXP((BAL.xp.kill+e.th*BAL.xp.killTh)*lm);S.stats.kills++;
  toast(`${e.n} destroyed · +${bty} cr bounty`+(got?` · +${fmt(got)} Salvage`:''));
  if(curSite.t==='ambush'&&!ents.some(x=>x.k==='enemy')){const n=addCargo('sal',5+e.th*5);gainXP(BAL.xp.den);toast(`Ambush beaten · +${fmt(n)} Salvage. Warp on when ready.`)}
  if(curSite.t==='pirate'&&!ents.some(x=>x.k==='enemy')){S.st[S.site].cl=Date.now();mEvent('clear');const ore=SYS[S.sys].ores[0],n=addCargo(ore,L.denOre+e.th*L.denOreTh);toast(`Den cleared · +${fmt(n)} ${RES[ore][0]} from the stash`);gainXP(BAL.xp.den)}save()}
-export function die(){dead=true;G.warp=null;G.firing=G.mining=false;G.auto=null;boom(P.pos,3);shipObj.visible=false;S.cargo={};
+export function die(){dead=true;vibe('heavy');G.warp=null;G.firing=G.mining=false;G.auto=null;boom(P.pos,3);shipObj.visible=false;S.cargo={};
  const lost=S.ships.splice(S.cur,1)[0],nm=`${CLS[lost.c].n} ${ROM[lost.t-1]}`;let pay=0;if(lost.ins){pay=insPay(lost);S.cr+=pay}
  let i=S.ships.findIndex(x=>x.c==='miner'&&x.t===1);if(i<0){S.ships.push({c:'miner',t:1});i=S.ships.length-1}S.cur=i;S.hp={h:0,s:0};
  $('#deadM').textContent=`${nm} destroyed. `+(lost.ins?`Insurance paid ${fmt(pay)} cr.`:'It was uninsured, so the hull is gone.')+' Cargo lost. You will respawn in a Burrow I.';save();

@@ -1,0 +1,22 @@
+{
+  "appId": "io.github.corey2121.voiddrift",
+  "appName": "Void Drift",
+  "webDir": "dist",
+  "backgroundColor": "#04060c",
+  "plugins": {
+    "SplashScreen": {
+      "launchAutoHide": false,
+      "launchShowDuration": 3000,
+      "backgroundColor": "#04060c",
+      "showSpinner": false,
+      "androidScaleType": "CENTER_CROP"
+    }
+  },
+  "android": {
+    "backgroundColor": "#04060c"
+  },
+  "ios": {
+    "backgroundColor": "#04060c",
+    "contentInset": "never"
+  }
+}

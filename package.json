@@ -7,10 +7,27 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "balance": "node tools/balance-report.mjs"
+    "balance": "node tools/balance-report.mjs",
+    "cap:sync": "npm run build && cap sync",
+    "android": "npm run cap:sync && cap open android",
+    "ios": "npm run cap:sync && cap open ios",
+    "assets": "capacitor-assets generate --iconBackgroundColor \"#04060c\" --iconBackgroundColorDark \"#04060c\" --splashBackgroundColor \"#04060c\" --splashBackgroundColorDark \"#04060c\""
   },
   "devDependencies": {
+    "@capacitor/android": "^9.1.1",
+    "@capacitor/assets": "^4.0.0",
+    "@capacitor/cli": "^9.1.1",
+    "@capacitor/ios": "^9.1.1",
     "vite": "^8.4.2",
     "vite-plugin-singlefile": "^2.3.4"
+  },
+  "dependencies": {
+    "@capacitor/app": "^9.0.2",
+    "@capacitor/core": "^9.1.1",
+    "@capacitor/haptics": "^9.0.0",
+    "@capacitor/splash-screen": "^9.0.2",
+    "@fontsource/saira": "^5.3.1",
+    "@fontsource/saira-condensed": "^5.3.1",
+    "three": "^0.128.0"
   }
 }
