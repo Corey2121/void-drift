@@ -1,7 +1,8 @@
 // Prints balance numbers computed from the game's own tables.
 // Usage: node tools/balance-report.mjs
 import {readFileSync} from 'node:fs';
-const src=readFileSync(new URL('../index.html',import.meta.url),'utf8');
+// the tables live in the game's ES modules; read them as text so the browser-only code never runs here
+const src=['data','economy'].map(m=>readFileSync(new URL(`../src/${m}.js`,import.meta.url),'utf8')).join('\n');
 const grab=name=>{const mt=new RegExp(`(?:const |,)${name}=`).exec(src);if(!mt)throw new Error(name+' not found');const i=mt.index;let d=0,j=src.indexOf('=',i)+1;
  for(;j<src.length;j++){const c=src[j];if(c==='{'||c==='[')d++;else if(c==='}'||c===']'){d--;if(!d){j++;break}}}return src.slice(src.indexOf('=',i)+1,j)};
 const ev=t=>Function(`return (${t})`)();

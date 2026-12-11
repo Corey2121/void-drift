@@ -1,10 +1,18 @@
 # Void Drift
 
-A mobile-first 3D space sandbox game that runs in the browser. Fly in third person, warp between sites and jump between five star systems to mine asteroids, fight raiders, hack relic cans and trade at markets. What you gather builds a planetary base and ships in five tiers, and a skill tree unlocks new abilities.
+A mobile-first 3D space sandbox game that runs in the browser. Fly in third person, warp between sites and jump between nine star systems to mine asteroids, fight raiders, hack relic cans and trade at markets. What you gather builds a planetary base and ships in five tiers, and a skill tree unlocks new abilities.
 
 ## Play
 
-Open `index.html` in a browser. It loads Three.js r128 from cdnjs, so it needs an internet connection. Progress saves to the browser's local storage.
+The game is built with [Vite](https://vite.dev). With Node.js installed:
+
+```
+npm install
+npm run dev      # local server with live reload at http://localhost:5173
+npm run build    # one self-contained page at dist/index.html
+```
+
+`dist/index.html` has every script and style inlined, so it can be opened straight from disk or published as a single page. It loads Three.js r128 from cdnjs, so it needs an internet connection. Progress saves to the browser's local storage.
 
 New pilots get a seven-step guided first flight (fly, look around, warp, mine, dock, sell, open the shipyard). It can be skipped, and replayed from the start screen.
 
@@ -45,10 +53,37 @@ The planned work is tracked in this repository's issues.
 
 ## Balance
 
-Every tuning number (stats, enemy scaling, loot, XP, production, market, insurance, credit costs, the breach puzzle, respawn and travel times) lives in the `BAL` table near the top of the script in `index.html`. After changing it, run:
+Every tuning number (stats, enemy scaling, loot, XP, production, market, insurance, credit costs, the breach puzzle, respawn and travel times) lives in the `BAL` table in `src/data.js`. After changing it, run:
 
 ```
-node tools/balance-report.mjs
+npm run balance
 ```
 
-It reads the tables straight from `index.html` and prints den and ambush fights for every ship and tier, research lab rates, the best trade route for each good, and hull and insurance values.
+It reads the tables straight from `src/data.js` and `src/economy.js` and prints den and ambush fights for every ship and tier, research lab rates, the best trade route for each good, and hull and insurance values.
+
+## Code layout
+
+`index.html` holds the page markup, `src/style.css` the styles, and `src/` the game as ES modules:
+
+| Module | What it does |
+| --- | --- |
+| `util.js` | Small helpers, and `G`, the runtime state several modules change |
+| `data.js` | Systems, ships, skills, fittings, paints and the `BAL` balance table |
+| `save.js` | Device preferences and the save game |
+| `economy.js` | Market prices, the broker, repairs and market intel |
+| `audio.js` | Synthesized sound effects and the generative music |
+| `render.js` | Three.js renderer, graphics detail, sky, particles and models |
+| `world.js` | Sites, events, entities, markers, effects, hits, death and warping |
+| `actions.js` | Ship abilities |
+| `hack.js` | The relic breach puzzle |
+| `ui.js` | Docking and every bottom sheet |
+| `missions.js` | Mission boards and contracts |
+| `tutorial.js` | The guided first flight and toasts |
+| `input.js` | Touch, mouse and keyboard |
+| `sim.js` | The per-frame simulation, HUD, camera and render loop |
+| `main.js` | Boot, timers and the launch screen |
+
+Two conventions keep this working:
+
+- **Shared state lives on `G`.** An imported binding can't be reassigned by the importing module, so the handful of variables that several modules change (flight state such as `G.firing`, `G.docked` and `G.warp`, and camera state such as `G.camYaw`) are properties of one object. Everything else is a plain import.
+- **Modules load in a fixed order.** Each module's first import is the module before it in the table, and `index.html` loads `main.js`. That chain makes their top-level code run in table order, so a module can use another's constants at load time as long as that module comes earlier in the table. Calls into later modules belong inside functions.
