@@ -28,6 +28,7 @@ Open `index.html` in a browser. It loads Three.js r128 from cdnjs, so it needs a
 - **Ship loss:** your active ship and its fittings are destroyed when the hull reaches zero. Insurance bought at a dock pays back 70% of the hull's value, and you always respawn in a free Burrow I.
 - **Storage:** Haven station and your base each keep their own storage. Load goods into your hold to move them between docks.
 - **Skills:** Mining, Gunnery, Shield ops, Hacking, Navigation and Engineering.
+- **Ambushes:** in Ashfall, Morrow Drift and The Hollow, raiders can pull you out of a warp or jump. The chance grows with the value of your cargo, the Map shows the risk, and a disrupted drive spools slower, so escaping takes nerve.
 - **Market:** prices differ by system and drift over time. Trade posts buy and sell from your cargo hold, while Haven station and your base trade with their own storage.
 - **Sound:** all effects are synthesized with Web Audio, and there's a mute button.
 
