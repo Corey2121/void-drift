@@ -17,6 +17,7 @@ New pilots get a seven-step guided first flight (fly, look around, warp, mine, d
 | Fire, Mine, Hack | Action buttons | Space, F, H |
 | Boost, Salvo, Shield | Action buttons | Shift, Q, E |
 | Star map | Map button | M |
+| Settings (camera mode, sound, tutorial) | Gear button | |
 
 ## Systems
 
@@ -31,6 +32,7 @@ New pilots get a seven-step guided first flight (fly, look around, warp, mine, d
 - **Storage:** Haven station and your base each keep their own storage. Load goods into your hold to move them between docks.
 - **Skills:** Mining, Gunnery, Shield ops, Hacking, Navigation and Engineering.
 - **Ambushes:** in Ashfall, Morrow Drift and The Hollow, raiders can pull you out of a warp or jump. The chance grows with the value of your cargo, the Map shows the risk, and a disrupted drive spools slower, so escaping takes nerve.
+- **Missions:** Haven station and every trade post have a board of three contracts that refreshes every 15 minutes: deliver goods to another system's market (paying more per jump), clear a raider den, or recover a relic. You can hold three at a time, and they complete automatically.
 - **Market:** prices differ by system and drift over time. Trade posts buy and sell from your cargo hold, while Haven station and your base trade with their own storage.
 - **Sound:** all effects are synthesized with Web Audio, and there's a mute button.
 
