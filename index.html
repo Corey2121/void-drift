@@ -205,9 +205,10 @@ function shipCost(c,t){const o={};for(const[k,v]of Object.entries(TIERC[t-1]))o[
 
 /* ---------- save state ---------- */
 const KEY='voiddrift.save.v1';
-const DEF=()=>({v:1,cargo:{},store:{fer:60},sk:{mining:0,gunnery:0,shields:0,hacking:0,navigation:0,engineering:0},sp:1,xp:0,ships:[{c:'miner',t:1}],cur:0,site:'0:1',base:null,hp:null,last:Date.now(),acc:{},st:{},stats:{ore:0,kills:0,hacks:0,trades:0},cr:500});
+const DEF=()=>({v:1,cargo:{},stores:{haven:{fer:60},base:{}},sk:{mining:0,gunnery:0,shields:0,hacking:0,navigation:0,engineering:0},sp:1,xp:0,ships:[{c:'miner',t:1}],cur:0,site:'0:1',base:null,hp:null,last:Date.now(),acc:{},st:{},stats:{ore:0,kills:0,hacks:0,trades:0},cr:500});
 function load(){try{const o=JSON.parse(localStorage.getItem(KEY)||'null');if(o&&o.v===1){const d=DEF();return Object.assign(d,o,{sk:Object.assign(d.sk,o.sk),stats:Object.assign(d.stats,o.stats)})}}catch(e){}return DEF()}
-let S=load();
+function migrate(o){if(o.store){o.stores={haven:{},base:{}};o.stores[o.base?'base':'haven']=o.store;delete o.store}o.stores.haven=o.stores.haven||{};o.stores.base=o.stores.base||{};return o}
+let S=migrate(load());
 function save(){S.last=Date.now();try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
 let ST;
 function stats(sh){const c=CLS[sh.c],m=1+.4*(sh.t-1),k=S.sk,dg=S.base?S.base.m.def:0;
@@ -217,10 +218,13 @@ refreshStats();
 const used=()=>Object.values(S.cargo).reduce((a,b)=>a+b,0);
 function addCargo(k,n){const a=Math.min(n,ST.cargo-used());if(a<=0)return 0;S.cargo[k]=(S.cargo[k]||0)+a;return a}
 function gainXP(n){S.xp+=n;while(S.xp>=100){S.xp-=100;S.sp++;sfx('skill');toast('Skill point earned. Open Skills to train.')}}
-const afford=c=>Object.entries(c).every(([k,v])=>(S.store[k]||0)>=v);
-const pay=c=>{for(const[k,v]of Object.entries(c))S.store[k]-=v};
+const afford=(c,bag)=>!!bag&&Object.entries(c).every(([k,v])=>(bag[k]||0)>=v);
+const pay=(c,bag)=>{for(const[k,v]of Object.entries(c))bag[k]-=v};
+// the base is paid for from your cargo hold first, then Haven station storage
+const estPool=()=>{const o={};for(const k in RES)o[k]=Math.floor(S.cargo[k]||0)+(S.stores.haven[k]||0);return o};
+function estPay(c){for(const[k,v]of Object.entries(c)){const a=Math.min(v,Math.floor(S.cargo[k]||0));S.cargo[k]=(S.cargo[k]||0)-a;if(S.cargo[k]<1e-6)delete S.cargo[k];S.stores.haven[k]-=v-a}}
 function passive(dt){if(!S.base)return;const m=S.base.m,f=dt/60,a=S.acc;
- const add=(k,v)=>{a[k]=(a[k]||0)+v;const w=Math.floor(a[k]);if(w>0){a[k]-=w;if(k==='sp'){S.sp+=w;toast('Research lab produced a skill point')}else S.store[k]=(S.store[k]||0)+w}};
+ const add=(k,v)=>{a[k]=(a[k]||0)+v;const w=Math.floor(a[k]);if(w>0){a[k]-=w;if(k==='sp'){S.sp+=w;toast('Research lab produced a skill point')}else S.stores.base[k]=(S.stores.base[k]||0)+w}};
  if(m.ref){add('fer',4*m.ref*f);if(m.ref>=2)add('cob',2*m.ref*f);if(m.ref>=3)add('zyr',m.ref*f);if(m.ref>=4)add('vst',.4*m.ref*f)}
  if(m.lab)add('sp',.04*m.lab*f)}
 
@@ -230,7 +234,6 @@ function price(si,k,t=Date.now()){const sy=SYS[si];let m;if(k==='sal')m=1.3-.1*s
  const ph=hash(si+k)%1000/1000*PI*2;return Math.max(1,Math.round(BASEP[k]*m*(1+.16*Math.sin(t/600000*PI*2+ph))))}
 const buyP=(si,k)=>Math.ceil(price(si,k)*1.18);
 const trend=(si,k)=>price(si,k)-price(si,k,Date.now()-90000);
-const mkt=()=>docked&&curSite.t!=='trade'?'store':'cargo';
 
 /* ---------- sound (synthesized with Web Audio) ---------- */
 let AC=null,MG=null,NB=null,eng=null,hum=null,muted=false,lastHs=0;try{muted=localStorage.getItem('voiddrift.mute')==='1'}catch(e){}
@@ -446,7 +449,7 @@ function refreshButtons(){$('#aFire').classList.toggle('on',firing);$('#aMine').
  const b=$('#spB');b.textContent=S.sp;b.style.display=S.sp>0?'block':'none';$('#obj').innerHTML=objective()}
 function objective(){const st=S.stats,mt=Math.max(...S.ships.map(s=>s.t));
  if(st.ore<60&&!S.base)return'<b>Next:</b> open Map, warp to an asteroid belt and tap Mine.';
- if(!S.base)return afford(BASECOST)?'<b>Next:</b> warp to a planet and establish your base.':'<b>Next:</b> gather 300 Ferrite and 100 Cobaltine, then dock to store it.';
+ if(!S.base)return afford(BASECOST,estPool())?'<b>Next:</b> warp to a planet and establish your base.':'<b>Next:</b> gather 300 Ferrite and 100 Cobaltine in your hold or at Haven station.';
  if(!S.base.m.yard)return'<b>Next:</b> add a Shipyard module from the Base menu.';
  if(st.kills<3)return'<b>Next:</b> build a Lancer and clear a raider den.';
  if(st.hacks<1)return'<b>Next:</b> hack a relic can at a derelict relay.';
@@ -485,21 +488,22 @@ function ctxTick(){if(!curSite)return;let m='',t='';const s=curSite,d=ents.find(
  else if(s.t==='planet'&&!S.base){m='est';t='Establish base here'}else if(s.t==='gate'){m='map';t='Open star map'}
  ctxMode=m;ctxB.textContent=t;ctxB.style.display=m&&!warp&&!dead?'block':'none'}
 ctxB.addEventListener('click',()=>{if(ctxMode==='dock')dock();else if(ctxMode==='est')establish();else if(ctxMode==='map')openSheet('map')});
-function dock(){const tp=curSite.t==='trade',moved={};if(!tp){for(const[k,v]of Object.entries(S.cargo)){const n=Math.floor(v);if(n>0){S.store[k]=(S.store[k]||0)+n;moved[k]=n}}S.cargo={}}sfx('dock');
+function dock(){const tp=curSite.t==='trade',moved={};docked=true;const bag=dockBag();if(bag){for(const[k,v]of Object.entries(S.cargo)){const n=Math.floor(v);if(n>0){bag[k]=(bag[k]||0)+n;moved[k]=n}}S.cargo={}}sfx('dock');
  S.hp={h:ST.hull,s:ST.sh};docked=true;firing=mining=false;auto=null;refreshButtons();const l=Object.entries(moved).map(([k,n])=>`${fmt(n)} ${RES[k][0]}`).join(', ');
- toast(tp?'Docked at '+curSite.n+'. Cargo stays in your hold for trading.':l?'Unloaded '+l:'Docked. Ship repaired.');openSheet(tp?'market':'ship');save()}
-function establish(){if(S.base||curSite.t!=='planet')return;if(!afford(BASECOST)){openSheet('base');toast('Not enough materials in storage');return}
- sfx('dock');pay(BASECOST);S.base={site:S.site,n:curSite.n,m:{hub:1,ref:0,yard:0,lab:0,def:0}};refreshStats();spawnBase();toast(`Base established at ${curSite.n}`);ctxTick();refreshButtons();save()}
+ toast(tp?'Docked at '+curSite.n+'. Cargo stays in your hold for trading.':l?'Unloaded into '+(curSite.t==='station'?'Haven storage: ':'base storage: ')+l:'Docked. Ship repaired.');openSheet(tp?'market':'ship');save()}
+function establish(){if(S.base||curSite.t!=='planet')return;if(!afford(BASECOST,estPool())){openSheet('base');toast('Not enough materials in your hold and Haven storage');return}
+ sfx('dock');estPay(BASECOST);S.base={site:S.site,n:curSite.n,m:{hub:1,ref:0,yard:0,lab:0,def:0}};refreshStats();spawnBase();toast(`Base established at ${curSite.n}`);ctxTick();refreshButtons();save()}
+const dockBag=()=>!docked?null:curSite.t==='station'?S.stores.haven:curSite.t==='planet'&&S.base&&S.base.site===S.site?S.stores.base:null;
 const dockYard=()=>!docked||curSite.t==='trade'?0:curSite.t==='station'?1:S.base?S.base.m.yard:0;
 
 /* ---------- sheets ---------- */
 const shEl=$('#sheet'),shB=$('#shB');let msel=null;
 function openSheet(n){if(!started||dead||hacking)return;sfx('ui');sheet=n;if(n==='map')msel=S.sys;shEl.classList.add('open');render()}
 function closeSheet(){if(!sheet)return;sheet=null;shEl.classList.remove('open');if(docked){docked=false;toast('Undocked')}save();refreshButtons()}
-function render(){$('#shT').textContent={map:'Star map',ship:docked?'Docked · '+(curSite.t==='station'?'Haven station':'your base'):'Ship and cargo',skills:'Skills',base:'Base',market:'Market · '+SYS[S.sys].n}[sheet];
+function render(){$('#shT').textContent={map:'Star map',ship:docked?'Docked · '+(curSite.t==='station'?'Haven station':curSite.t==='trade'?curSite.n:'your base'):'Ship and cargo',skills:'Skills',base:'Base',market:'Market · '+SYS[S.sys].n}[sheet];
  const y=shB.scrollTop;shB.innerHTML={map:rMap,ship:rShip,skills:rSkills,base:rBase,market:rMarket}[sheet]();shB.scrollTop=y}
 const dot=k=>`<i class="dot" style="background:${RES[k][1]}"></i>`;
-const costH=c=>'<div class="cost">'+Object.entries(c).map(([k,v])=>`<span class="${(S.store[k]||0)>=v?'':'no'}">${dot(k)}${fmt(v)} ${RES[k][0]}</span>`).join('')+'</div>';
+const costH=(c,bag)=>'<div class="cost">'+Object.entries(c).map(([k,v])=>`<span class="${bag&&(bag[k]||0)>=v?'':'no'}">${dot(k)}${fmt(v)} ${RES[k][0]}</span>`).join('')+'</div>';
 const resH=(o,empty)=>{const e=Object.entries(o).filter(([,v])=>Math.floor(v)>0);return e.length?'<div class="res">'+e.map(([k,v])=>`<div><span>${dot(k)}${RES[k][0]}</span><b>${fmt(v)}</b></div>`).join('')+'</div>':`<p class="muted">${empty}</p>`};
 const pips=(n,m=5)=>'<span class="pips">'+Array.from({length:m},(_,i)=>`<i class="${i<n?'f':''}"></i>`).join('')+'</span>';
 function rMap(){const L=[];SYS.forEach((s,i)=>s.links.forEach(j=>{if(j>i)L.push(`<line x1="${s.x}" y1="${s.y}" x2="${SYS[j].x}" y2="${SYS[j].y}" stroke="rgba(140,220,255,.35)" stroke-width=".4"/>`)}));
@@ -512,37 +516,42 @@ function rMap(){const L=[];SYS.forEach((s,i)=>s.links.forEach(j=>{if(j>i)L.push(
 function rSkills(){let h=`<div class="card"><div class="row"><div><div class="big">${S.sp}</div><div class="muted">skill points to spend</div></div><div style="flex:1;max-width:260px"><div class="bar"><u style="width:${S.xp}%;background:linear-gradient(90deg,#1fb59a,#5ef0d2)"></u><span>${Math.floor(S.xp)} / 100 XP to next point</span></div><div class="muted" style="margin-top:4px;font-size:14px">Earn XP by mining, fighting and hacking. A research lab adds points over time.</div></div></div></div>`;
  for(const[k,[n,d,u]]of Object.entries(SK)){const L=S.sk[k],c=L+1;h+=`<div class="card"><div class="row"><div><h3>${n} ${pips(L)}</h3><div class="muted">${d}</div></div>${L>=5?'<span class="muted">Mastered</span>':`<button class="${S.sp>=c?'act':''}" data-a="train:${k}" ${S.sp>=c?'':'disabled'}>Train · ${c} SP</button>`}</div>`+
   Object.entries(u).map(([lv,t])=>`<div class="unl"><span class="${L>=lv?'ok':''}">Level ${lv}</span>: ${t}</div>`).join('')+'</div>'}return h}
-function rBase(){if(!S.base)return`<div class="card"><h3>No base yet</h3><p class="muted">Fly to any planet site and tap Establish base. A base adds a dock, a shipyard that reaches tier V, and modules that keep producing while you are away.</p><div class="lbl">Cost, paid from storage</div>${costH(BASECOST)}</div><div class="lbl">Storage</div>${resH(S.store,'Storage is empty. Dock to unload cargo.')}`;
- const m=S.base.m;let h=`<div class="card"><div class="row"><div><h3>${S.base.n}</h3><div class="muted">${SYS[+S.base.site.split(':')[0]].n} system</div></div></div><div class="lbl" style="margin-top:8px">Storage</div>${resH(S.store,'Empty')}</div>`;
+function rBase(){if(!S.base)return`<div class="card"><h3>No base yet</h3><p class="muted">Fly to any planet site and tap Establish base. A base adds a dock, a shipyard that reaches tier V, and modules that keep producing while you are away.</p><div class="lbl">Cost, paid from your cargo hold and then Haven station storage</div>${costH(BASECOST,estPool())}</div><div class="lbl">Haven station storage</div>${resH(S.stores.haven,'Empty. Dock at Haven station to unload cargo.')}`;
+ const m=S.base.m;let h=`<div class="card"><div class="row"><div><h3>${S.base.n}</h3><div class="muted">${SYS[+S.base.site.split(':')[0]].n} system</div></div></div><div class="lbl" style="margin-top:8px">Base storage</div>${resH(S.stores.base,'Empty. Dock here to unload cargo.')}</div>`;
  const eff={hub:l=>`Modules can reach level ${l}`,ref:l=>l?['Ferrite '+4*l,l>=2?'Cobaltine '+2*l:'',l>=3?'Zyrium '+l:'',l>=4?'Voidstone '+(.4*l).toFixed(1):''].filter(Boolean).join(', ')+' per minute':'Not built',yard:l=>l?`Builds up to tier ${ROM[l-1]}`:'Not built',lab:l=>l?`${(2.4*l).toFixed(1)} skill points per hour`:'Not built',def:l=>l?`+${6*l}% hull and shields`:'Not built'};
  for(const[k,[n,d]]of Object.entries(MODS)){const L=m[k],nx=L+1,cap=k!=='hub'&&nx>m.hub,c=nx<=5?modCost(k,nx):null;
-  h+=`<div class="card"><div class="row"><div><h3>${n} ${pips(L)}</h3><div class="muted">${d}</div><div class="unl ok">${eff[k](L)}</div></div>${!c?'<span class="muted">Max level</span>':cap?'<span class="muted">Upgrade the hub first</span>':`<button class="${afford(c)?'act':''}" data-a="up:${k}" ${afford(c)?'':'disabled'}>${L?'Upgrade':'Build'}</button>`}</div>${c&&!cap?costH(c):''}</div>`}
- return h+'<p class="muted">Modules can be upgraded from anywhere. Costs come out of storage, so dock to unload cargo first.</p>'}
-function rMarket(){const si=S.sys,src=mkt(),bag=S[src],space=ST.cargo-used();
- let h=`<div class="card"><div class="row"><div><div class="big">${fmt(S.cr)} cr</div><div class="muted">${docked?(src==='store'?'Trading with your storage':`Trading from your cargo hold · ${fmt(used())} / ${fmt(ST.cargo)}`):'Dock at a trade post, Haven station or your base to trade.'}</div></div>${docked&&curSite.t!=='trade'?'<button data-a="hangar">Hangar</button>':''}</div></div>
+  h+=`<div class="card"><div class="row"><div><h3>${n} ${pips(L)}</h3><div class="muted">${d}</div><div class="unl ok">${eff[k](L)}</div></div>${!c?'<span class="muted">Max level</span>':cap?'<span class="muted">Upgrade the hub first</span>':`<button class="${afford(c,S.stores.base)?'act':''}" data-a="up:${k}" ${afford(c,S.stores.base)?'':'disabled'}>${L?'Upgrade':'Build'}</button>`}</div>${c&&!cap?costH(c,S.stores.base):''}</div>`}
+ return h+'<p class="muted">Modules can be upgraded from anywhere. Costs come out of base storage, so haul materials here and dock to unload them.</p>'}
+function rMarket(){const si=S.sys,bag=dockBag()||S.cargo,hold=bag===S.cargo,space=ST.cargo-used();
+ let h=`<div class="card"><div class="row"><div><div class="big">${fmt(S.cr)} cr</div><div class="muted">${docked?(!hold?`Trading with ${curSite.t==='station'?'Haven station':'base'} storage`:`Trading from your cargo hold · ${fmt(used())} / ${fmt(ST.cargo)}`):'Dock at a trade post, Haven station or your base to trade.'}</div></div>${docked&&curSite.t!=='trade'?'<button data-a="hangar">Hangar</button>':''}</div></div>
  <p class="muted">Each system pays differently: ores sell high where they are scarce. Prices drift over about ten minutes. Buying costs 18% over the sell price.</p>`;
  for(const k of Object.keys(RES)){const p=price(si,k),b=buyP(si,k),tr=trend(si,k),have=Math.floor(bag[k]||0);let bi=0,bp=0;SYS.forEach((x,i)=>{const q=price(i,k);if(q>bp){bp=q;bi=i}});
-  const canBuy=docked&&S.cr>=b&&(src==='store'||space>=1);
+  const canBuy=docked&&S.cr>=b&&(!hold||space>=1);
   h+=`<div class="mrow"><div><b>${dot(k)}${RES[k][0]}</b> <span class="muted">· you have ${fmt(have)}</span><div class="px">Sells for ${p} cr <span class="${tr>0?'up':tr<0?'dn':''}">${tr>0?'▲ rising':tr<0?'▼ falling':''}</span> · Buy at ${b} cr</div><small>${bi===si?'Best price in known space is here':`Sells best in ${SYS[bi].n} at ${bp} cr`}</small></div>
   <div class="mbtn"><button data-a="sell:${k}:10" ${docked&&have?'':'disabled'}>Sell 10</button><button class="${docked&&have?'act':''}" data-a="sell:${k}:all" ${docked&&have?'':'disabled'}>Sell all</button><button data-a="buy:${k}:10" ${canBuy?'':'disabled'}>Buy 10</button></div></div>`}
  return h}
-function rShip(){const sh=S.ships[S.cur],c=CLS[sh.c],yard=dockYard();const rows=[['Hull',fmt(ST.hull)],['Shield',fmt(ST.sh)],['Speed',ST.spd.toFixed(1)+' m/s'],['Gun damage',(ST.dmg*2).toFixed(1)+' per second'],['Weapon range',Math.round(ST.rng)+' m'],['Mining',ST.mine.toFixed(1)+' ore per second'],['Cargo hold',fmt(ST.cargo)],['Breach bonus','+'+ST.hack]];
+function storeH(){const bag=dockBag();
+ if(bag){const sp=Math.floor(ST.cargo-used()),e=Object.entries(bag).filter(([,v])=>Math.floor(v)>0);
+  return`<div class="lbl">${curSite.t==='station'?'Haven station':'Base'} storage</div>`+(e.length?e.map(([k,v])=>`<div class="site"><div><b>${dot(k)}${RES[k][0]}</b><small>${fmt(v)} stored</small></div><button data-a="load:${k}" ${sp>0?'':'disabled'}>Load into hold</button></div>`).join(''):'<p class="muted">Empty</p>')+'<p class="muted">Storage stays at this dock. Load goods into your hold to haul them to another dock or market.</p>'}
+ return`<div class="lbl">Haven station storage</div>${resH(S.stores.haven,'Empty')}`+(S.base?`<div class="lbl">Base storage</div>${resH(S.stores.base,'Empty')}`:'')}
+function rShip(){const bag=dockBag();const sh=S.ships[S.cur],c=CLS[sh.c],yard=dockYard();const rows=[['Hull',fmt(ST.hull)],['Shield',fmt(ST.sh)],['Speed',ST.spd.toFixed(1)+' m/s'],['Gun damage',(ST.dmg*2).toFixed(1)+' per second'],['Weapon range',Math.round(ST.rng)+' m'],['Mining',ST.mine.toFixed(1)+' ore per second'],['Cargo hold',fmt(ST.cargo)],['Breach bonus','+'+ST.hack]];
  let h=`<button class="act" data-a="mkt" style="width:100%;margin-bottom:10px">${docked?'Open market':'Market prices in this system'}</button><div class="card"><h3>${c.n} ${ROM[sh.t-1]}</h3><div class="muted">${c.role} · ${c.d}</div><table class="st">${rows.map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td></tr>`).join('')}</table></div>`;
- h+=`<div class="lbl">Cargo · ${fmt(used())} / ${fmt(ST.cargo)}</div>${resH(S.cargo,docked?'Cargo moved to storage.':'Hold is empty.')}<div class="lbl">Storage</div>${resH(S.store,'Empty')}`;
+ h+=`<div class="lbl">Cargo · ${fmt(used())} / ${fmt(ST.cargo)}</div>${resH(S.cargo,docked?'Cargo moved to storage.':'Hold is empty.')}${storeH()}`;
  h+=`<div class="lbl">Hangar</div>`+S.ships.map((s,i)=>`<div class="site"><div><b>${CLS[s.c].n} ${ROM[s.t-1]}</b><small>${CLS[s.c].role} · tier ${s.t}</small></div>${i===S.cur?'<span class="muted">Active</span>':`<button data-a="use:${i}" ${docked&&curSite.t!=='trade'?'':'disabled'}>Fly this</button>`}</div>`).join('');
  h+=`<div class="lbl">Shipyard</div>`+(docked?`<p class="muted">${yard?`This dock builds up to tier ${ROM[yard-1]}.`:curSite.t==='trade'?'Trade posts have no shipyard or hangar.':'Your base needs a Shipyard module.'}</p>`:'<p class="muted">Dock at Haven station or your base to build and switch ships.</p>');
  for(const k of Object.keys(CLS)){const own=S.ships.filter(s=>s.c===k).map(s=>s.t),t=own.length?Math.max(...own)+1:1;if(t>5){h+=`<div class="card"><h3>${CLS[k].n}</h3><div class="muted">Tier V owned</div></div>`;continue}
-  const cost=shipCost(k,t),req=[];if(yard<t)req.push(`Shipyard ${t}`);if(S.sk.engineering<t-1)req.push(`Engineering ${t-1}`);const ok=docked&&!req.length&&afford(cost);
-  h+=`<div class="card"><div class="row"><div><h3>${CLS[k].n} ${ROM[t-1]}</h3><div class="muted">${CLS[k].role} · ${CLS[k].d}${req.length?` · <span style="color:var(--co)">needs ${req.join(', ')}</span>`:''}</div></div><button class="${ok?'act':''}" data-a="build:${k}:${t}" ${ok?'':'disabled'}>Build</button></div>${costH(cost)}</div>`}
+  const cost=shipCost(k,t),req=[];if(yard<t)req.push(`Shipyard ${t}`);if(S.sk.engineering<t-1)req.push(`Engineering ${t-1}`);const ok=docked&&!req.length&&afford(cost,bag);
+  h+=`<div class="card"><div class="row"><div><h3>${CLS[k].n} ${ROM[t-1]}</h3><div class="muted">${CLS[k].role} · ${CLS[k].d}${req.length?` · <span style="color:var(--co)">needs ${req.join(', ')}</span>`:''}</div></div><button class="${ok?'act':''}" data-a="build:${k}:${t}" ${ok?'':'disabled'}>Build</button></div>${costH(cost,bag)}</div>`}
  return h}
 shB.addEventListener('click',ev=>{const b=ev.target.closest('[data-a]');if(!b||b.disabled)return;const[a,x,y]=b.dataset.a.split(':');
  if(a==='sel')msel=+x;else if(a==='jump')return go(x+':0',+x);else if(a==='warp')return go(x+':'+y);
  else if(a==='train'){const L=S.sk[x]+1;if(L<=5&&S.sp>=L){S.sp-=L;S.sk[x]=L;sfx('skill');refreshStats();toast(`${SK[x][0]} trained to level ${L}`)}}
- else if(a==='up'){const L=S.base.m[x]+1,c=modCost(x,L);if(L<=5&&(x==='hub'||L<=S.base.m.hub)&&afford(c)){pay(c);sfx('coin');S.base.m[x]=L;refreshStats();spawnBase();toast(`${MODS[x][0]} now level ${L}`)}}
- else if(a==='build'){const t=+y,c=shipCost(x,t);if(docked&&afford(c)){pay(c);sfx('dock');S.ships.push({c:x,t});toast(`${CLS[x].n} ${ROM[t-1]} built. Tap Fly this to take it out.`)}}
+ else if(a==='up'){const L=S.base.m[x]+1,c=modCost(x,L);if(L<=5&&(x==='hub'||L<=S.base.m.hub)&&afford(c,S.stores.base)){pay(c,S.stores.base);sfx('coin');S.base.m[x]=L;refreshStats();spawnBase();toast(`${MODS[x][0]} now level ${L}`)}}
+ else if(a==='load'){const bag=dockBag(),n=Math.min(Math.floor(bag&&bag[x]||0),Math.floor(ST.cargo-used()));if(n>0){bag[x]-=n;if(bag[x]<1e-6)delete bag[x];S.cargo[x]=(S.cargo[x]||0)+n;sfx('ui');toast(`Loaded ${fmt(n)} ${RES[x][0]} into your hold`)}}
+ else if(a==='build'){const t=+y,c=shipCost(x,t),bag=dockBag();if(docked&&afford(c,bag)){pay(c,bag);sfx('dock');S.ships.push({c:x,t});toast(`${CLS[x].n} ${ROM[t-1]} built. Tap Fly this to take it out.`)}}
  else if(a==='mkt'){sheet='market'}else if(a==='hangar'){sheet='ship'}
- else if(a==='sell'){const bag=S[mkt()],have=Math.floor(bag[x]||0),n=y==='all'?have:Math.min(10,have);if(docked&&n>0){const g=n*price(S.sys,x);bag[x]-=n;if(bag[x]<1e-6)delete bag[x];S.cr+=g;S.stats.trades++;sfx('coin');toast(`Sold ${fmt(n)} ${RES[x][0]} for ${fmt(g)} cr`)}}
- else if(a==='buy'){const src=mkt(),b=buyP(S.sys,x),n=Math.min(10,Math.floor(S.cr/b),src==='store'?1e9:Math.floor(ST.cargo-used()));if(docked&&n>0){S.cr-=n*b;S[src][x]=(S[src][x]||0)+n;S.stats.trades++;sfx('coin');toast(`Bought ${fmt(n)} ${RES[x][0]} for ${fmt(n*b)} cr`)}}
+ else if(a==='sell'){const bag=dockBag()||S.cargo,have=Math.floor(bag[x]||0),n=y==='all'?have:Math.min(10,have);if(docked&&n>0){const g=n*price(S.sys,x);bag[x]-=n;if(bag[x]<1e-6)delete bag[x];S.cr+=g;S.stats.trades++;sfx('coin');toast(`Sold ${fmt(n)} ${RES[x][0]} for ${fmt(g)} cr`)}}
+ else if(a==='buy'){const bag=dockBag()||S.cargo,b=buyP(S.sys,x),n=Math.min(10,Math.floor(S.cr/b),bag!==S.cargo?1e9:Math.floor(ST.cargo-used()));if(docked&&n>0){S.cr-=n*b;bag[x]=(bag[x]||0)+n;S.stats.trades++;sfx('coin');toast(`Bought ${fmt(n)} ${RES[x][0]} for ${fmt(n*b)} cr`)}}
  else if(a==='use'){if(docked&&curSite.t!=='trade'){S.cur=+x;S.hp=null;refreshStats();setShip()}}
  render();save();refreshButtons()});
 $('#shX').addEventListener('click',closeSheet);
@@ -644,8 +653,8 @@ function loop(t){requestAnimationFrame(loop);const dt=Math.min(.05,(t-last)/1000
  updCam();updMarks();hud();if((ctxT+=dt)>.3){ctxT=0;ctxTick()}R.render(scene,cam)}
 
 /* ---------- boot ---------- */
-const before=JSON.stringify(S.store),away=Math.min((Date.now()-(S.last||Date.now()))/1000,14400);if(away>60)passive(away);
-let awayMsg='';if(away>60&&S.base){const b=JSON.parse(before),g=Object.entries(S.store).map(([k,v])=>[k,v-(b[k]||0)]).filter(([,v])=>v>0);if(g.length)awayMsg='While you were away your refinery stored '+g.map(([k,v])=>`${fmt(v)} ${RES[k][0]}`).join(', ')}
+const before=JSON.stringify(S.stores.base),away=Math.min((Date.now()-(S.last||Date.now()))/1000,14400);if(away>60)passive(away);
+let awayMsg='';if(away>60&&S.base){const b=JSON.parse(before),g=Object.entries(S.stores.base).map(([k,v])=>[k,v-(b[k]||0)]).filter(([,v])=>v>0);if(g.length)awayMsg='While you were away your refinery stored '+g.map(([k,v])=>`${fmt(v)} ${RES[k][0]}`).join(', ')}
 setShip();loadSite(S.site);refreshButtons();
 let lp=Date.now();setInterval(()=>{const n=Date.now();if(started)passive((n-lp)/1000);lp=n},1000);
 setInterval(()=>{if(started)save()},5000);
@@ -656,7 +665,7 @@ sndB.addEventListener('click',()=>{aInit();muted=!muted;try{localStorage.setItem
 document.addEventListener('visibilitychange',()=>{if(!AC)return;if(document.hidden)AC.suspend();else AC.resume()});
 $('#go').addEventListener('click',()=>{aInit();if(AC&&AC.resume)AC.resume();started=true;$('#intro').classList.remove('open');lp=Date.now();camYaw=P.yaw;toast(awayMsg||(hasSave?'Welcome back, pilot':'Open the Map and warp to an asteroid belt to start mining'))});
 let rs=0;$('#reset').addEventListener('click',()=>{if(!rs){rs=1;$('#reset').textContent='Tap again to erase progress';setTimeout(()=>{rs=0;$('#reset').textContent='New pilot'},3000);return}
- try{localStorage.removeItem(KEY)}catch(e){}S=DEF();refreshStats();setShip();loadSite(S.site);refreshButtons();rs=0;$('#reset').textContent='New pilot';$('#go').textContent='Launch'});
+ try{localStorage.removeItem(KEY)}catch(e){}S=migrate(DEF());refreshStats();setShip();loadSite(S.site);refreshButtons();rs=0;$('#reset').textContent='New pilot';$('#go').textContent='Launch'});
 requestAnimationFrame(loop);
 }
 </script>
