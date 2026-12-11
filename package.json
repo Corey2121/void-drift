@@ -11,13 +11,15 @@
     "cap:sync": "npm run build && cap sync",
     "android": "npm run cap:sync && cap open android",
     "ios": "npm run cap:sync && cap open ios",
-    "assets": "capacitor-assets generate --iconBackgroundColor \"#04060c\" --iconBackgroundColorDark \"#04060c\" --splashBackgroundColor \"#04060c\" --splashBackgroundColorDark \"#04060c\""
+    "assets": "capacitor-assets generate --iconBackgroundColor \"#04060c\" --iconBackgroundColorDark \"#04060c\" --splashBackgroundColor \"#04060c\" --splashBackgroundColorDark \"#04060c\"",
+    "test": "vite build && playwright test"
   },
   "devDependencies": {
     "@capacitor/android": "^9.1.1",
     "@capacitor/assets": "^4.0.0",
     "@capacitor/cli": "^9.1.1",
     "@capacitor/ios": "^9.1.1",
+    "@playwright/test": "^1.63.0",
     "vite": "^8.4.2",
     "vite-plugin-singlefile": "^2.3.4"
   },

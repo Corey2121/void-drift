@@ -20,7 +20,7 @@ New pilots get a seven-step guided first flight (fly, look around, warp, mine, d
 
 The same page is wrapped as an iOS and Android app with [Capacitor](https://capacitorjs.com). The `android/` and `ios/` folders are the native projects; `capacitor.config.json` sets the app id (`io.github.corey2121.voiddrift`, change it before publishing under your own name), the app name and the splash screen.
 
-Building the apps needs Node.js 24 or later, [Android Studio](https://developer.android.com/studio) with the Android SDK for Android, and a Mac with Xcode for iOS. Then:
+To build without installing anything, see [Automatic builds](#automatic-builds). Building them yourself needs Node.js 24 or later, [Android Studio](https://developer.android.com/studio) with the Android SDK for Android, and a Mac with Xcode for iOS. Then:
 
 ```
 npm run android  # builds the page, copies it into both projects, opens Android Studio
@@ -39,6 +39,42 @@ In the app, the game:
 - uses Android's back button to close the open sheet or puzzle, then pause, then leave the app.
 
 Cloud saves need the Claude sign-in that the published page has, so in the app progress stays on the device; use a save code from Settings to move a pilot between the app and the page.
+
+## Tests
+
+```
+npm test         # builds the page, then runs the browser tests in tests/
+```
+
+The tests use [Playwright](https://playwright.dev) to play the built page in Chromium: the first-flight tutorial, mining, combat, hacking, the shipyard, missions, warp scrambling, save codes and files, cloud saves across three devices, pausing and vibration. Run `npx playwright install chromium` once first.
+
+## Automatic builds
+
+GitHub Actions (`.github/workflows/build.yml`) does three things:
+
+- **Every push and pull request:** runs the tests.
+- **Every push to main, or a manual run:** builds the Android app. Open the run under the repository's Actions tab and download **void-drift-android** at the bottom; it holds `app-debug.apk`, which installs on an Android phone once you allow installs from unknown sources.
+- **A manual run with "Build the iOS app" ticked:** builds the iOS app on a GitHub Mac and uploads it to TestFlight, so you can install it on an iPhone with Apple's TestFlight app. No Mac of your own is needed.
+
+To start a manual run: Actions tab, **Test and build**, **Run workflow**.
+
+### Setting up the iOS build (once)
+
+1. Join the [Apple Developer Program](https://developer.apple.com/programs/) ($99 a year).
+2. In [App Store Connect](https://appstoreconnect.apple.com), under Apps, add a new iOS app with the bundle ID `io.github.corey2121.voiddrift` (register it under Certificates, Identifiers & Profiles first if it isn't listed).
+3. In App Store Connect, Users and Access, Integrations, App Store Connect API, create a **Team Key** with **Admin** access (needed so the build can create its own signing certificate). Download the `.p8` file; it can only be downloaded once.
+4. In this repository on GitHub: Settings, Secrets and variables, Actions, add four repository secrets:
+
+| Secret | Value |
+| --- | --- |
+| `APPLE_TEAM_ID` | Your Team ID (Apple Developer account, Membership details) |
+| `APP_STORE_CONNECT_KEY_ID` | The key's Key ID |
+| `APP_STORE_CONNECT_ISSUER_ID` | The Issuer ID shown above the keys list |
+| `APP_STORE_CONNECT_KEY` | The whole text of the `.p8` file, including the BEGIN and END lines |
+
+5. Run the workflow with the iOS box ticked. The build appears in App Store Connect under TestFlight after Apple finishes processing it (usually 10 to 30 minutes). Add yourself as an internal tester there, then install it with the TestFlight app.
+
+Each build is numbered with the workflow's run number, and the version comes from `version` in `package.json`. Builds on GitHub's Macs use up the free monthly Actions allowance about ten times faster than the Linux jobs, so the iOS build only runs when you ask for it.
 
 ## Controls
 
