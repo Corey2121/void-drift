@@ -11,7 +11,7 @@
     "cap:sync": "npm run build && cap sync",
     "android": "npm run cap:sync && cap open android",
     "ios": "npm run cap:sync && cap open ios",
-    "assets": "capacitor-assets generate --iconBackgroundColor \"#04060c\" --iconBackgroundColorDark \"#04060c\" --splashBackgroundColor \"#04060c\" --splashBackgroundColorDark \"#04060c\"",
+    "assets": "capacitor-assets generate --android --ios --iconBackgroundColor \"#04060c\" --iconBackgroundColorDark \"#04060c\" --splashBackgroundColor \"#04060c\" --splashBackgroundColorDark \"#04060c\"",
     "test": "vite build && playwright test"
   },
   "devDependencies": {
