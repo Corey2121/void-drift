@@ -6,6 +6,8 @@ A mobile-first 3D space sandbox game that runs in the browser. Fly in third pers
 
 Open `index.html` in a browser. It loads Three.js r128 from cdnjs, so it needs an internet connection. Progress saves to the browser's local storage.
 
+New pilots get a seven-step guided first flight (fly, look around, warp, mine, dock, sell, open the shipyard). It can be skipped, and replayed from the start screen.
+
 ## Controls
 
 | Action | Touch | Keyboard |
