@@ -141,6 +141,7 @@ table.st{width:100%;border-collapse:collapse;font-size:15px;margin-top:8px}table
   <div class="bar" id="bS"><u></u><span>Shield</span></div>
   <div class="bar" id="bH"><u></u><span>Hull</span></div>
   <div class="bar" id="bC"><u></u><span>Cargo</span></div>
+  <div class="bar" id="scr" hidden style="background:rgba(180,107,255,.35);text-align:center"><span>Warp scrambled</span></div>
   <div id="obj"></div>
  </div>
  <div id="tgt" class="pe"><h4 id="tN"></h4><p id="tI"></p><div class="row"><button data-t="go">Approach</button><button data-t="x">Clear</button></div></div>
@@ -209,7 +210,15 @@ const BAL={
  defGrid:.06,                                          // hull and shields per defense grid level
  shield:{regen:.05,delay:4},                           // share of max per second; seconds after a hit
  gun:{interval:.5},salvo:{mult:2.6},
- enemy:{hpDrone:40,hp:70,hpTh:60,dmgDrone:2.5,dmg:4,dmgTh:2.6,rng:55,rngTh:5,spd:22,spdTh:2,acc:.75,accBoost:.5,cdMin:1.1,cdVar:.7,den:3,denTh:.5},
+ enemy:{hpDrone:40,hp:70,hpTh:60,dmgDrone:2.5,dmg:4,dmgTh:2.6,rng:55,rngTh:5,spd:22,spdTh:2,acc:.75,accBoost:.5,cdMin:1.1,cdVar:.7},
+ // enemy roles multiply the base enemy above; mixes list who shows up at each threat level (0-4)
+ roles:{raider:{n:'',hp:1,dmg:1,rng:1,spd:1,cd:1},
+  interceptor:{n:'interceptor',hp:.6,dmg:.6,rng:.75,spd:1.6,cd:.7,hunt:420},   // hunts miners from 420 m
+  heavy:{n:'heavy',hp:1.7,dmg:1.4,rng:1.55,spd:.6,cd:1.5},
+  disruptor:{n:'disruptor',hp:.9,dmg:.4,rng:1.1,spd:1,cd:1,slow:.6},          // slows you and scrambles your warp drive in range
+  boss:{n:'warlord',hp:3,dmg:1.4,rng:1.3,spd:.8,cd:1.1,loot:4}},
+ denMix:[['raider','raider','raider'],['interceptor','raider','raider'],['interceptor','heavy','raider','boss'],['interceptor','heavy','disruptor','raider','boss'],['interceptor','heavy','disruptor','raider','boss']],
+ ambMix:[[],[],['interceptor','raider'],['interceptor','disruptor','raider'],['interceptor','heavy','disruptor']],
  loot:{sal:3,salTh:4,bounty:10,bountyTh:15,denOre:20,denOreTh:15},
  xp:{perSP:100,ore:.5,kill:15,killTh:12,den:20,hack:50,hackTh:25,hackSPChance:.15},
  base:{refinery:{fer:4,cob:2,zyr:1,vst:.4},lab:.015,offlineCap:14400}, // per module level per minute; lab in SP; cap in seconds
@@ -217,7 +226,7 @@ const BAL={
  insurance:{cost:.3,pay:.7},
  respawn:{den:180000,belt:600000,relic:300000},       // milliseconds
  travel:{warp:2.4,jump:4,nav:.08,disrupted:1.5},
- ambush:{chance:[0,0,.06,.1,.15],perCr:.000012,max:.5,count:2}};
+ ambush:{chance:[0,0,.06,.1,.15],perCr:.000012,max:.5}};
 const pct=x=>Math.round(x*100)+'%';
 const SK={
  mining:['Mining',`+${pct(BAL.skill.mining)} ore yield per level.`,{3:'Deep core laser: mine Voidstone'}],
@@ -354,12 +363,13 @@ const streaks=new THREE.LineSegments(sg,new THREE.LineBasicMaterial({color:0xd8f
 const TRG=new THREE.BoxGeometry(.22,.22,4);TRG.userData.keep=1;
 const trM={};const trMat=c=>{if(!trM[c]){trM[c]=new THREE.MeshBasicMaterial({color:c,blending:THREE.AdditiveBlending,transparent:true,depthWrite:false});trM[c].userData.keep=1}return trM[c]};
 const beam=new THREE.Mesh(new THREE.CylinderGeometry(.16,.16,1,6,1,true),new THREE.MeshBasicMaterial({color:0xffe0a0,blending:THREE.AdditiveBlending,transparent:true,opacity:.85,depthWrite:false}));beam.visible=false;scene.add(beam);
+const sbeam=new THREE.Mesh(new THREE.CylinderGeometry(.12,.12,1,6,1,true),new THREE.MeshBasicMaterial({color:0xb46bff,blending:THREE.AdditiveBlending,transparent:true,opacity:.7,depthWrite:false}));sbeam.visible=false;scene.add(sbeam);
 
 /* ---------- models ---------- */
 const M=(c,e=0,o={})=>new THREE.MeshStandardMaterial(Object.assign({color:c,metalness:.55,roughness:.5,flatShading:true,emissive:e?c:0,emissiveIntensity:e},o));
 function part(g,geo,mat,x,y,z,rx=0,ry=0,rz=0){const m=new THREE.Mesh(geo,mat);m.position.set(x,y,z);m.rotation.set(rx,ry,rz);g.add(m);return m}
 const B=(w,h,d)=>new THREE.BoxGeometry(w,h,d),Cy=(a,b,h,s)=>new THREE.CylinderGeometry(a,b,h,s),Co=(r,h,s)=>new THREE.ConeGeometry(r,h,s);
-function shipMesh(c,t,en){const g=new THREE.Group(),acc=en?0xff3b30:CLS[c].col,H=M(en?0x4a3c40:[0x8d98a5,0x9fa9b4,0xb3b9c2,0xc9c2ae,0xe2d7b5][t-1]),A=M(acc,.8),D=M(0x252b33),gp=[];
+function shipMesh(c,t,en,ac){const g=new THREE.Group(),acc=en?(ac||0xff3b30):CLS[c].col,H=M(en?0x4a3c40:[0x8d98a5,0x9fa9b4,0xb3b9c2,0xc9c2ae,0xe2d7b5][t-1]),A=M(acc,.8),D=M(0x252b33),gp=[];
  if(c==='miner'){part(g,B(2.6,1.5,4),H,0,0,0);part(g,Cy(.8,1.3,1.8,6),H,0,0,2.8,PI/2);part(g,B(1.2,.6,1.2),A,0,.95,.6);
   for(const s of[-1,1]){part(g,Cy(.6,.6,3.8,8),D,s*1.9,-.2,-.3,PI/2);part(g,B(.25,.25,2.6),A,s*1.31,.45,.4);gp.push([s*1.9,-.2,-2.3])}}
  else if(c==='scout'){part(g,Co(.8,5,6),H,0,0,.7,PI/2);part(g,Cy(.5,.7,1.4,6),D,0,0,-1.9,PI/2);part(g,new THREE.SphereGeometry(.42,10,8),A,0,.42,1);
@@ -410,7 +420,7 @@ function baseMesh(){const g=new THREE.Group(),m=S.base.m,H=M(0x9aa4b0),A=M(0x5ef
 /* ---------- world ---------- */
 const world=new THREE.Group();scene.add(world);
 let ents=[],fx=[],mis=[],target=null,firing=false,mining=false,auto=null,warp=null,dead=false,docked=false,started=false,sheet=null,hacking=null,curSite=null,planetCol=null,fovT=62;
-const P={pos:new V3(),vel:new V3(),yaw:0,roll:0,boost:0,lastHit:0,cd:{fire:0,boost:0,salvo:0,over:0},side:1};
+const P={scram:null,pos:new V3(),vel:new V3(),yaw:0,roll:0,boost:0,lastHit:0,cd:{fire:0,boost:0,salvo:0,over:0},side:1};
 
 let camYaw=0,camP=.3,camD=24,lastDrag=0,shipObj=null;
 const tv=new V3(),tv2=new V3(),tv3=new V3(),tv4=new V3(),UP=new V3(0,1,0);
@@ -420,8 +430,12 @@ function disp(o){o.traverse(n=>{if(n.geometry&&!n.geometry.userData.keep)n.geome
 function clearWorld(){for(const e of ents)e.el&&e.el.remove();ents=[];fx=[];mis=[];for(const c of[...world.children]){world.remove(c);disp(c)}planetCol=null}
 function reg(e){e.obj.userData.e=e;if(!e.obj.parent)world.add(e.obj);ents.push(e);mark(e);return e}
 function removeEnt(e){const i=ents.indexOf(e);if(i<0)return;ents.splice(i,1);world.remove(e.obj);disp(e.obj);e.el&&e.el.remove();if(target===e)select(null);if(auto&&auto.e===e)auto=null}
-function addEnemy(pos,th,pas){const drone=th===0,g=drone?droneMesh():shipMesh(th>=3?'war':'scout',Math.min(5,th+1),true);g.position.copy(pos);
- const E=BAL.enemy,hp=drone?E.hpDrone:E.hp+E.hpTh*th;return reg({k:'enemy',obj:g,r:4,n:drone?'Rogue drone':['','Raider','Raider gunship','Corsair','Hollow reaver'][th],hp,max:hp,dmg:drone?E.dmgDrone:E.dmg+E.dmgTh*th,rng:drone?40:E.rng+th*E.rngTh,spd:drone?20:E.spd+th*E.spdTh,cd:1+rnd(),vel:new V3(),agg:false,pas,th,drone,side:rnd()<.5?-1:1})}
+function addEnemy(pos,th,pas,role='raider'){const drone=th===0,Q=BAL.roles[role]||BAL.roles.raider,boss=role==='boss',sc={heavy:1.35,boss:2,interceptor:.85}[role]||1;
+ const g=drone?droneMesh():shipMesh(boss||role==='heavy'||(th>=3&&role==='raider')?'war':'scout',Math.min(5,th+1+(boss?1:0)),true,{disruptor:0xb46bff,interceptor:0xffa030,boss:0xff2050}[role]);
+ if(!drone&&role==='disruptor')part(g,new THREE.TorusGeometry(3.2,.16,6,28),M(0xb46bff,1),0,0,0,PI/2);
+ if(!drone)g.scale.multiplyScalar(sc);g.position.copy(pos);
+ const E=BAL.enemy,hp=(drone?E.hpDrone:E.hp+E.hpTh*th)*Q.hp,nm=drone?'Rogue drone':role==='raider'?['','Raider','Raider gunship','Corsair','Hollow reaver'][th]:['','Raider','Raider','Corsair','Hollow'][th]+' '+Q.n;
+ return reg({k:'enemy',obj:g,r:4*sc,n:nm,role,hp,max:hp,dmg:(drone?E.dmgDrone:E.dmg+E.dmgTh*th)*Q.dmg,rng:(drone?40:E.rng+th*E.rngTh)*Q.rng,spd:(drone?20:E.spd+th*E.spdTh)*Q.spd,cdm:Q.cd,cd:1+rnd(),vel:new V3(),agg:false,pas,th,drone,side:rnd()<.5?-1:1})}
 function home(){return S.base?S.base.site:'0:1'}
 function spawnBase(){const old=ents.find(e=>e.k==='base');if(old)removeEnt(old);if(!S.base||S.base.site!==S.site)return;const b=baseMesh();b.position.set(50,0,120);reg({k:'base',obj:b,r:24,n:'Your base'})}
 
@@ -429,10 +443,10 @@ function loadSite(id,amb){
  clearWorld();let[si,ii]=id.split(':').map(Number);if(!SYS[si]||!sites(si)[ii]){si=0;ii=1;id='0:1'}
  const sy=SYS[si],site=sites(si)[ii],r=mul(hash(id)),t=Date.now();
  if(si!==skySys)setSky(si);
- S.site=id;S.sys=si;curSite=site;P.pos.set(0,0,0);P.vel.set(0,0,0);P.yaw=0;camYaw=0;select(null);firing=mining=false;auto=null;
+ S.site=id;S.sys=si;curSite=site;P.scram=null;sbeam.visible=false;$('#scr').hidden=true;P.pos.set(0,0,0);P.vel.set(0,0,0);P.yaw=0;camYaw=0;select(null);firing=mining=false;auto=null;
  const st=S.st[id]||(S.st[id]={});
  if(amb){curSite={t:'ambush',n:'Ambush in deep space',id:'amb',dest:site};const p=makePlanet(hash(si+':p0'),420);p.position.set(-1100,-260,1900);world.add(p);
-  const n=BAL.ambush.count+Math.floor(sy.th/2);for(let k=0;k<n;k++){const a=k/n*PI*2+rnd();addEnemy(new V3(Math.sin(a)*(70+rnd()*60),(rnd()-.5)*20,Math.cos(a)*(70+rnd()*60)),sy.th,false).agg=true}
+  const mx=BAL.ambMix[sy.th],n=mx.length;mx.forEach((role,k)=>{const a=k/n*PI*2+rnd();addEnemy(new V3(Math.sin(a)*(70+rnd()*60),(rnd()-.5)*20,Math.cos(a)*(70+rnd()*60)),sy.th,false,role).agg=true})
   $('#sysN').textContent=sy.n;const sc=$('#sec');sc.textContent=sy.sec.toFixed(1);sc.style.background=secCol(sy.sec);$('#siteN').textContent=curSite.n;ctxTick();save();return}
  if(site.t!=='planet'){const p=makePlanet(hash(si+':p0'),420);p.position.set(-1100,-260,1900);world.add(p)}
  if(site.t==='gate'){const g=gateMesh(sy.star);g.position.set(0,0,150);reg({k:'gate',obj:g,r:40,n:'Jump gate'})}
@@ -445,10 +459,10 @@ function loadSite(id,amb){
    L.push({pos:new V3(Math.sin(a)*d,(r()-.5)*24,Math.cos(a)*d+70),ore,rad,max,i})}
   for(const q of L){const amt=st.rocks[q.i];if(!(amt>0))continue;const m=rockMesh(q.rad,q.ore,hash(id+q.i));m.position.copy(q.pos);const sc=.35+.65*amt/q.max;m.scale.setScalar(q.rad*sc);
    reg({k:'rock',obj:m,r:q.rad*sc,r0:q.rad,ore:q.ore,amt,max:q.max,i:q.i,n:RES[q.ore][0],spin:(r()-.5)*.3})}
-  if(sy.th>=1&&rnd()<.2+sy.th*.12){for(let k=0;k<1+(sy.th>=3);k++)addEnemy(new V3((rnd()-.5)*200,0,260+rnd()*60),sy.th,true);toast('Raiders on scan nearby')}}
+  if(sy.th>=1&&rnd()<.2+sy.th*.12){for(let k=0;k<1+(sy.th>=3);k++)addEnemy(new V3((rnd()-.5)*200,0,260+rnd()*60),sy.th,true,'interceptor');toast('Interceptors on scan. They hunt miners.')}}
  else if(site.t==='pirate'){const d=denMesh();d.position.set(0,0,280);world.add(d);
   if(st.cl&&t-st.cl<BAL.respawn.den)toast(`The ${site.n.toLowerCase()} is quiet. Hostiles regroup in ${Math.ceil((BAL.respawn.den-(t-st.cl))/1000)}s`);
-  else for(let k=0;k<BAL.enemy.den+Math.floor(sy.th*BAL.enemy.denTh);k++)addEnemy(new V3((r()-.5)*140,(r()-.5)*20,200+r()*90),sy.th,false)}
+  else for(const role of BAL.denMix[sy.th])addEnemy(role==='boss'?new V3(0,0,250):new V3((r()-.5)*140,(r()-.5)*20,200+r()*90),sy.th,false,role)}
  else if(site.t==='relic'){const d=derelictMesh();d.position.set(20,-10,200);world.add(d);
   if(!st.cans||t-(st.ct||0)>BAL.respawn.relic){st.cans=[0,0,0,0];st.ct=t}
   for(let i=0;i<4;i++){const a=r()*PI*2,dd=40+r()*50,pos=new V3(Math.sin(a)*dd+20,(r()-.5)*16,Math.cos(a)*dd+170);if(st.cans[i])continue;const c=canMesh();c.position.copy(pos);reg({k:'can',obj:c,r:2,i,n:'Relic can'})}
@@ -479,7 +493,7 @@ function runFx(dt){for(let i=fx.length-1;i>=0;i--){const f=fx[i];f.t+=dt;const k
 const hitEl=$('#hit');let hitT=0;
 function hurt(d){if(dead||!started)return;P.lastHit=now();S.hp.s-=d;if(S.hp.s<0){S.hp.h+=S.hp.s;S.hp.s=0;hitEl.style.opacity=.8;clearTimeout(hitT);hitT=setTimeout(()=>hitEl.style.opacity=0,180)}{const tt=performance.now();if(tt-lastHs>120){lastHs=tt;sfx(S.hp.s>0?'shield':'hull')}}if(S.hp.h<=0)die()}
 function hitE(e,d){if(!ents.includes(e))return;e.hp-=d;for(const o of ents)if(o.k==='enemy'&&o.obj.position.distanceTo(e.obj.position)<220)o.agg=true;if(e.hp<=0)kill(e)}
-function kill(e){boom(e.obj.position,e.th>=3?2.2:1.5);removeEnt(e);const L=BAL.loot,s=Math.round((L.sal+e.th*L.salTh)*(.7+rnd()*.6));const got=addCargo('sal',s),bty=L.bounty+e.th*L.bountyTh;S.cr+=bty;gainXP(BAL.xp.kill+e.th*BAL.xp.killTh);S.stats.kills++;
+function kill(e){boom(e.obj.position,e.th>=3?2.2:1.5);removeEnt(e);const L=BAL.loot,lm=(BAL.roles[e.role]||{}).loot||1,s=Math.round((L.sal+e.th*L.salTh)*(.7+rnd()*.6)*lm);const got=addCargo('sal',s),bty=(L.bounty+e.th*L.bountyTh)*lm;if(lm>1){const rl=addCargo('rel',2+e.th);if(rl)toast(`The warlord's hold had ${rl} Relic data`)}S.cr+=bty;gainXP((BAL.xp.kill+e.th*BAL.xp.killTh)*lm);S.stats.kills++;
  toast(`${e.n} destroyed · +${bty} cr bounty`+(got?` · +${fmt(got)} Salvage`:''));
  if(curSite.t==='ambush'&&!ents.some(x=>x.k==='enemy')){const n=addCargo('sal',5+e.th*5);gainXP(BAL.xp.den);toast(`Ambush beaten · +${fmt(n)} Salvage. Warp on when ready.`)}
  if(curSite.t==='pirate'&&!ents.some(x=>x.k==='enemy')){S.st[S.site].cl=Date.now();const ore=SYS[S.sys].ores[0],n=addCargo(ore,L.denOre+e.th*L.denOreTh);toast(`Den cleared · +${fmt(n)} ${RES[ore][0]} from the stash`);gainXP(BAL.xp.den)}save()}
@@ -491,7 +505,7 @@ function die(){dead=true;warp=null;firing=mining=false;auto=null;boom(P.pos,3);s
  setTimeout(()=>{dead=false;$('#dead').classList.remove('open');S.hp=null;refreshStats();setShip();loadSite(home());toast('Respawned in a Burrow I at '+(S.base?'your base':'Haven station'))},3600)}
 
 /* ---------- warp & jump ---------- */
-function go(site,jumpSys){if(warp||dead)return;closeSheet();const jump=jumpSys!==undefined&&jumpSys!==S.sys;
+function go(site,jumpSys){if(warp||dead)return;if(P.scram){closeSheet();sfx('fail');toast('Warp scrambled! Kill the disruptor or get out of its range.');return}closeSheet();const jump=jumpSys!==undefined&&jumpSys!==S.sys;
  if(!jump&&curSite&&site===curSite.id){toast('You are already here');return}const dis=curSite&&curSite.t==='ambush';
  warp={to:site,jump,t:0,sp:(jump?BAL.travel.jump:BAL.travel.warp)*(1-BAL.travel.nav*S.sk.navigation)*(dis?BAL.travel.disrupted:1),done:false,amb:!dis&&rnd()<ambushChance(jump?jumpSys:S.sys)};firing=mining=false;auto=null;refreshButtons();
  const dn=jump?SYS[jumpSys].n:sites(S.sys).find(x=>x.id===site).n;$('#spT').textContent=(dis?'Drive disrupted, slow spool · ':'')+(jump?'Jump drive spooling · ':'Warping to ')+dn;$('#spool').style.display='block';sfx('warp',warp.sp)}
@@ -696,7 +710,7 @@ function update(dt){const T=now();
  if(warp&&!warp.done){dir=tv2.set(Math.sin(P.yaw),0,Math.cos(P.yaw));const k=warp.t/warp.sp;thr=.4+k*k*k*6}
  else if(mag>.12){auto=null;const fx=Math.sin(camYaw),fz=Math.cos(camYaw);dir=tv2.set(-fx*jy-fz*jx,0,-fz*jy+fx*jx).normalize();thr=mag}
  else if(auto){if(!ents.includes(auto.e))auto=null;else{const d=tv2.copy(auto.e.obj.position).sub(P.pos),L=d.length();if(L<=auto.r){const a=auto;auto=null;if(a.then==='hack')startHack(a.e)}else{dir=d.normalize();thr=clamp((L-auto.r)/25,.25,1)}}}
- tv3.set(0,0,0);if(dir)tv3.copy(dir).multiplyScalar(ST.spd*(P.boost>0?2.1:1)*thr);
+ tv3.set(0,0,0);if(dir)tv3.copy(dir).multiplyScalar(ST.spd*(P.boost>0?2.1:1)*(P.scram?BAL.roles.disruptor.slow:1)*thr);
  P.vel.lerp(tv3,1-Math.exp(-(warp?1.4:2.4)*dt));P.pos.addScaledVector(P.vel,dt);
  const py=P.yaw;if(dir&&(dir.x||dir.z))P.yaw+=angD(P.yaw,Math.atan2(dir.x,dir.z))*Math.min(1,dt*3.5);
  P.roll=lerp(P.roll,clamp(-angD(py,P.yaw)/Math.max(dt,1e-3)*.35,-.6,.6),Math.min(1,dt*4));
@@ -707,11 +721,16 @@ function update(dt){const T=now();
  if(P.pos.length()>950&&!warp){P.pos.multiplyScalar(950/P.pos.length());toast('Edge of the site. Warp from the Map to travel further.')}
  if(T-P.lastHit>BAL.shield.delay)S.hp.s=Math.min(ST.sh,S.hp.s+ST.sh*ST.regen*dt);
  // enemies
+ let scr=null;
  for(const e of ents){if(e.k!=='enemy')continue;const o=e.obj.position,to=tv.copy(P.pos).sub(o),d=to.length();
-  if(!e.agg&&d<(e.pas?140:280))e.agg=true;tv3.set(0,0,0);
+  if(!e.agg&&(d<(e.pas?140:280)||e.role==='interceptor'&&mining&&d<BAL.roles.interceptor.hunt))e.agg=true;
+  if(e.agg&&e.role==='disruptor'&&d<=e.rng&&!dead)scr=e;tv3.set(0,0,0);
   if(e.agg&&!dead){to.divideScalar(d||1);if(d>e.rng*.75)tv3.copy(to).multiplyScalar(e.spd);else tv3.set(to.z,0,-to.x).multiplyScalar(e.spd*.7*e.side).addScaledVector(to,(d-e.rng*.55)*.25);
-   e.cd-=dt;if(d<e.rng&&e.cd<=0){e.cd=BAL.enemy.cdMin+rnd()*BAL.enemy.cdVar;const hit=rnd()<(P.boost>0?BAL.enemy.accBoost:BAL.enemy.acc);tracer(o,hit?P.pos:tv4.copy(P.pos).add(tv2.set(rnd()-.5,rnd()-.5,rnd()-.5).multiplyScalar(12)),0xff5a46);sfx('eshot',o);if(hit)hurt(e.dmg*(.8+rnd()*.4));if(dead)return}}
+   e.cd-=dt;if(d<e.rng&&e.cd<=0){e.cd=(BAL.enemy.cdMin+rnd()*BAL.enemy.cdVar)*e.cdm;const hit=rnd()<(P.boost>0?BAL.enemy.accBoost:BAL.enemy.acc);tracer(o,hit?P.pos:tv4.copy(P.pos).add(tv2.set(rnd()-.5,rnd()-.5,rnd()-.5).multiplyScalar(12)),0xff5a46);sfx('eshot',o);if(hit)hurt(e.dmg*(.8+rnd()*.4));if(dead)return}}
   e.vel.lerp(tv3,1-Math.exp(-1.6*dt));o.addScaledVector(e.vel,dt);const f=e.agg?to:e.vel;if(f.x||f.z)e.obj.rotation.y=Math.atan2(f.x,f.z);if(e.drone)e.obj.rotation.x+=dt*1.5}
+ if(scr&&!P.scram){sfx('alarm');toast('Warp scrambled! Kill the disruptor or get out of its range.')}P.scram=scr;$('#scr').hidden=!scr;
+ if(scr){sbeam.visible=true;tv.copy(scr.obj.position);tv2.copy(P.pos).sub(tv);const L=tv2.length();sbeam.position.copy(tv).addScaledVector(tv2,.5);sbeam.scale.set(1,L,1);sbeam.quaternion.setFromUnitVectors(UP,tv2.normalize())}else sbeam.visible=false;
+ if(scr&&warp&&!warp.done){warp=null;$('#spool').style.display='none';streaks.material.opacity=0;fovT=62;toast('Warp cancelled: drive scrambled')}
  // guns
  if(firing){if(!target||target.k!=='enemy'||!ents.includes(target)){const n=nearest('enemy',700);if(n)select(n);else{firing=false;refreshButtons()}}
   if(firing&&target){const d=P.pos.distanceTo(target.obj.position);if(d<=ST.rng){if(P.cd.fire<=0){P.cd.fire=BAL.gun.interval;P.side*=-1;tv4.set(Math.cos(P.yaw)*P.side*1.4,.3,-Math.sin(P.yaw)*P.side*1.4).add(P.pos);tracer(tv4,target.obj.position,0x7ff6ff);sfx('shot');hitE(target,ST.dmg*(.85+rnd()*.3))}}else if(!auto&&mag<.12)auto={e:target,r:ST.rng*.8}}}

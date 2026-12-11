@@ -22,7 +22,7 @@ New pilots get a seven-step guided first flight (fly, look around, warp, mine, d
 
 - **Travel:** warp between sites in a system, and jump to connected systems from the star map.
 - **Mining:** four ores, with rarer ones in more dangerous systems. Voidstone needs Mining 3.
-- **Combat:** raiders grow stronger with each system's threat level. Kills pay salvage and a bounty.
+- **Combat:** raiders grow stronger with each system's threat level, and come in roles: fast interceptors that hunt miners, slow heavies that hit hard from long range, disruptors that slow you and scramble your warp drive, and warlord bosses guarding dens from Ashfall on. Kills pay salvage and a bounty.
 - **Hacking:** a 5×5 breach puzzle in which each cell shows its distance to the core.
 - **Base:** command hub, refinery, shipyard, research lab and defense grid. The refinery and lab keep working while you're offline.
 - **Ships:** Burrow (miner), Wisp (scout) and Lancer (warship), each in tiers I–V, built at any tier the shipyard and Engineering skill allow.
