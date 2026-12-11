@@ -201,7 +201,23 @@ const SK={
  navigation:['Navigation','+8% speed and faster warp and jump spool per level.',{1:'Boost: afterburner burst'}],
  engineering:['Engineering','Each level allows one higher ship tier and cuts ship costs 5%.',{1:'Tier II hulls',2:'Tier III hulls',3:'Tier IV hulls',4:'Tier V hulls'}]};
 const MODS={hub:['Command hub','Sets the level cap for every other module.',200],ref:['Refinery','Extracts ore from the planet while you fly, even offline.',150],yard:['Shipyard','Builds ships up to its level in tier.',180],lab:['Research lab','Generates skill points over time.',160],def:['Defense grid','+6% hull and shields on every ship per level.',140]};
-const BASECOST={fer:300,cob:100},MR=42,HR=26;
+const BASECOST={fer:300,cob:100},MR=42,HR=26,CDMAX={boost:12,salvo:14,over:25};
+// fittings: H = high slot (weapons, mining), L = low slot (defence, utility)
+const SLOTS={miner:['H','L','H','L'],scout:['H','L','L','L'],war:['H','L','H','H']},NSLOT=[2,2,3,3,4];
+const slotsOf=sh=>SLOTS[sh.c].concat(sh.c==='war'?'L':'H').slice(0,NSLOT[sh.t-1]);
+const FIT={
+ rail:{n:'Rail battery',s:'H',d:'+25% gun damage',c:{fer:120,cob:60},y:1,f:x=>{x.dmg*=1.25}},
+ lance:{n:'Long lance',s:'H',d:'+35% weapon range',c:{fer:100,cob:80},y:1,f:x=>{x.rng*=1.35}},
+ strip:{n:'Strip miner',s:'H',d:'+40% mining yield, +15% mining range',c:{fer:140,cob:40},y:1,f:x=>{x.mine*=1.4;x.mrng*=1.15}},
+ rack:{n:'Missile rack',s:'H',d:'Salvo hits 50% harder and recharges 30% faster',c:{cob:120,zyr:40},y:2,f:x=>{x.salvoM*=1.5;x.salvoCd*=.7}},
+ booster:{n:'Shield booster',s:'L',d:'+25% shield, +50% shield recharge',c:{cob:100,zyr:20},y:1,f:x=>{x.sh*=1.25;x.regen*=1.5}},
+ plates:{n:'Armor plates',s:'L',d:'+30% hull, −5% speed',c:{fer:200},y:1,f:x=>{x.hull*=1.3;x.spd*=.95}},
+ expander:{n:'Cargo expander',s:'L',d:'+35% cargo hold, −5% speed',c:{fer:150,cob:30},y:1,f:x=>{x.cargo=Math.round(x.cargo*1.35);x.spd*=.95}},
+ coils:{n:'Afterburner coils',s:'L',d:'+12% speed, Boost recharges 30% faster',c:{cob:80,zyr:30},y:2,f:x=>{x.spd*=1.12;x.boostCd*=.7}},
+ codebreaker:{n:'Codebreaker',s:'L',d:'+4 breach integrity',c:{cob:60,rel:6},y:1,f:x=>{x.hack+=4}}};
+const SLOTN={H:'High slot',L:'Low slot'};
+function fitCost(k){const o={};for(const[r,v]of Object.entries(FIT[k].c))o[r]=Math.round(v*(1-.05*S.sk.engineering));return o}
+function fitArr(sh){const n=slotsOf(sh).length;sh.fit=(sh.fit||[]).slice(0,n);while(sh.fit.length<n)sh.fit.push(null);return sh.fit}
 function modCost(k,l){const f=[1,2.2,4.5,8,14][l-1],b=MODS[k][2],c={fer:Math.round(b*f)};if(l>=2)c.cob=Math.round(b*.5*f);if(l>=3)c.zyr=Math.round(b*.25*f);if(l>=4){c.vst=Math.round(b*.1*f);c.rel=l*5}return c}
 const hullValue=(c,t)=>Object.entries(shipCost(c,t)).reduce((a,[k,v])=>a+v*BASEP[k],0);
 const insCost=s=>Math.round(hullValue(s.c,s.t)*.3),insPay=s=>Math.round(hullValue(s.c,s.t)*.7);
@@ -209,14 +225,15 @@ function shipCost(c,t){const o={};for(const[k,v]of Object.entries(TIERC[t-1]))o[
 
 /* ---------- save state ---------- */
 const KEY='voiddrift.save.v1';
-const DEF=()=>({v:1,cargo:{},stores:{haven:{fer:60},base:{}},sk:{mining:0,gunnery:0,shields:0,hacking:0,navigation:0,engineering:0},sp:1,xp:0,ships:[{c:'miner',t:1}],cur:0,site:'0:1',base:null,hp:null,last:Date.now(),acc:{},st:{},stats:{ore:0,kills:0,hacks:0,trades:0},cr:500});
+const DEF=()=>({v:1,cargo:{},stores:{haven:{fer:60},base:{}},mods:{},sk:{mining:0,gunnery:0,shields:0,hacking:0,navigation:0,engineering:0},sp:1,xp:0,ships:[{c:'miner',t:1}],cur:0,site:'0:1',base:null,hp:null,last:Date.now(),acc:{},st:{},stats:{ore:0,kills:0,hacks:0,trades:0},cr:500});
 function load(){try{const o=JSON.parse(localStorage.getItem(KEY)||'null');if(o&&o.v===1){const d=DEF();return Object.assign(d,o,{sk:Object.assign(d.sk,o.sk),stats:Object.assign(d.stats,o.stats)})}}catch(e){}return DEF()}
-function migrate(o){if(o.store){o.stores={haven:{},base:{}};o.stores[o.base?'base':'haven']=o.store;delete o.store}o.stores.haven=o.stores.haven||{};o.stores.base=o.stores.base||{};if(o.hp&&!(o.hp.h>0))o.hp=null;return o}
+function migrate(o){if(o.store){o.stores={haven:{},base:{}};o.stores[o.base?'base':'haven']=o.store;delete o.store}o.stores.haven=o.stores.haven||{};o.stores.base=o.stores.base||{};if(o.hp&&!(o.hp.h>0))o.hp=null;o.mods=o.mods||{};for(const sh of o.ships)fitArr(sh);return o}
 let S=migrate(load());
 function save(){S.last=Date.now();try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
 let ST;
-function stats(sh){const c=CLS[sh.c],m=1+.4*(sh.t-1),k=S.sk,dg=S.base?S.base.m.def:0;
- return{hull:c.hull*m*(1+.06*dg),sh:c.sh*m*(1+.12*k.shields)*(1+.06*dg),spd:c.spd*(1+.07*(sh.t-1))*(1+.08*k.navigation),dmg:c.dmg*m*(1+.12*k.gunnery),rng:c.rng*(1+.05*(sh.t-1)),mine:c.mine*m*(1+.15*k.mining),cargo:Math.round(c.cargo*m),hack:c.hack+sh.t-1}}
+function stats(sh){const o=baseStats(sh);for(const f of sh.fit||[])if(f&&FIT[f])FIT[f].f(o);return o}
+function baseStats(sh){const c=CLS[sh.c],m=1+.4*(sh.t-1),k=S.sk,dg=S.base?S.base.m.def:0;
+ return{hull:c.hull*m*(1+.06*dg),sh:c.sh*m*(1+.12*k.shields)*(1+.06*dg),spd:c.spd*(1+.07*(sh.t-1))*(1+.08*k.navigation),dmg:c.dmg*m*(1+.12*k.gunnery),rng:c.rng*(1+.05*(sh.t-1)),mine:c.mine*m*(1+.15*k.mining),cargo:Math.round(c.cargo*m),hack:c.hack+sh.t-1,mrng:MR,regen:.05,salvoM:2.6,salvoCd:CDMAX.salvo,boostCd:CDMAX.boost}}
 function refreshStats(){ST=stats(S.ships[S.cur]);if(!S.hp)S.hp={h:ST.hull,s:ST.sh};S.hp.h=Math.min(S.hp.h,ST.hull);S.hp.s=Math.min(S.hp.s,ST.sh)}
 refreshStats();
 const used=()=>Object.values(S.cargo).reduce((a,b)=>a+b,0);
@@ -361,7 +378,7 @@ function baseMesh(){const g=new THREE.Group(),m=S.base.m,H=M(0x9aa4b0),A=M(0x5ef
 const world=new THREE.Group();scene.add(world);
 let ents=[],fx=[],mis=[],target=null,firing=false,mining=false,auto=null,warp=null,dead=false,docked=false,started=false,sheet=null,hacking=null,curSite=null,planetCol=null,fovT=62;
 const P={pos:new V3(),vel:new V3(),yaw:0,roll:0,boost:0,lastHit:0,cd:{fire:0,boost:0,salvo:0,over:0},side:1};
-const CDMAX={boost:12,salvo:14,over:25};
+
 let camYaw=0,camP=.3,camD=24,lastDrag=0,shipObj=null;
 const tv=new V3(),tv2=new V3(),tv3=new V3(),tv4=new V3(),UP=new V3(0,1,0);
 const now=()=>performance.now()/1000;
@@ -448,9 +465,9 @@ function act(a){if(!started||dead||sheet||hacking)return;
  if(a==='fire'){firing=!firing;if(firing&&(!target||target.k!=='enemy')){const n=nearest('enemy',700);if(n)select(n);else{firing=false;toast('No hostiles on scan')}}}
  else if(a==='mine'){mining=!mining;if(mining){if(!target||target.k!=='rock'){const n=nearest('rock',500);if(n)select(n);else{mining=false;toast('No asteroids here. Warp to a belt from the Map.')}}if(mining&&used()>=ST.cargo-.01){mining=false;toast('Cargo hold full. Dock to unload.')}}}
  else if(a==='hack'){const t=target&&target.k==='can'?target:nearest('can',700);if(!t)toast('No relic cans here. Warp to a derelict relay.');else{select(t);const req=HACKREQ[SYS[S.sys].th];if(S.sk.hacking<req)toast(`Relics here need Hacking ${req}`);else if(P.pos.distanceTo(t.obj.position)>HR)auto={e:t,r:HR*.7,then:'hack'};else startHack(t)}}
- else if(a==='boost'){if(S.sk.navigation<1)toast('Train Navigation 1 to unlock Boost');else if(P.cd.boost<=0){P.boost=3;sfx('boost');P.cd.boost=CDMAX.boost}}
+ else if(a==='boost'){if(S.sk.navigation<1)toast('Train Navigation 1 to unlock Boost');else if(P.cd.boost<=0){P.boost=3;sfx('boost');P.cd.boost=ST.boostCd}}
  else if(a==='salvo'){if(S.sk.gunnery<2)toast('Train Gunnery 2 to unlock Salvo');else if(P.cd.salvo<=0){const t=target&&target.k==='enemy'?target:nearest('enemy',ST.rng*1.4);
-  if(!t||P.pos.distanceTo(t.obj.position)>ST.rng*1.4)toast('No hostile in missile range');else{select(t);P.cd.salvo=CDMAX.salvo;sfx('missile');for(let i=0;i<3;i++){const o=glow(0xffb347,3);o.position.copy(P.pos).add(tv.set((i-1)*2,1,0));world.add(o);mis.push({o,v:new V3((i-1)*14,10,0).add(tv2.set(Math.sin(P.yaw),0,Math.cos(P.yaw)).multiplyScalar(30)),tg:t,life:5,dmg:ST.dmg*2.6})}}}}
+  if(!t||P.pos.distanceTo(t.obj.position)>ST.rng*1.4)toast('No hostile in missile range');else{select(t);P.cd.salvo=ST.salvoCd;sfx('missile');for(let i=0;i<3;i++){const o=glow(0xffb347,3);o.position.copy(P.pos).add(tv.set((i-1)*2,1,0));world.add(o);mis.push({o,v:new V3((i-1)*14,10,0).add(tv2.set(Math.sin(P.yaw),0,Math.cos(P.yaw)).multiplyScalar(30)),tg:t,life:5,dmg:ST.dmg*ST.salvoM})}}}}
  else if(a==='over'){if(S.sk.shields<2)toast('Train Shield ops 2 to unlock Overcharge');else if(P.cd.over<=0){P.cd.over=CDMAX.over;sfx('over');S.hp.s=Math.min(ST.sh,S.hp.s+ST.sh*.6);toast('Shields overcharged')}}
  refreshButtons()}
 function refreshButtons(){$('#aFire').classList.toggle('on',firing);$('#aMine').classList.toggle('on',mining);$('#aBoost').classList.toggle('lk',S.sk.navigation<1);$('#aSalvo').classList.toggle('lk',S.sk.gunnery<2);$('#aOver').classList.toggle('lk',S.sk.shields<2);
@@ -460,6 +477,7 @@ function objective(){const st=S.stats,mt=Math.max(...S.ships.map(s=>s.t));
  if(!S.base)return afford(BASECOST,estPool())?'<b>Next:</b> warp to a planet and establish your base.':'<b>Next:</b> gather 300 Ferrite and 100 Cobaltine in your hold or at Haven station.';
  if(!S.base.m.yard)return'<b>Next:</b> add a Shipyard module from the Base menu.';
  if(st.kills<3)return'<b>Next:</b> build a Lancer and clear a raider den.';
+ if(!S.ships.some(x=>x.fit.some(Boolean)))return'<b>Next:</b> build a module in the Shipyard tab and fit it to your ship.';
  if(st.hacks<1)return'<b>Next:</b> hack a relic can at a derelict relay.';
  if(!st.trades)return'<b>Next:</b> sell cargo at a market. Ores pay most where they are scarce.';
  if(mt<3)return'<b>Next:</b> train Engineering and build a tier III hull.';
@@ -505,7 +523,7 @@ const dockBag=()=>!docked?null:curSite.t==='station'?S.stores.haven:curSite.t===
 const dockYard=()=>!docked||curSite.t==='trade'?0:curSite.t==='station'?1:S.base?S.base.m.yard:0;
 
 /* ---------- sheets ---------- */
-const shEl=$('#sheet'),shB=$('#shB');let msel=null;const bsel={};
+const shEl=$('#sheet'),shB=$('#shB');let msel=null,shipTab='ship',fsel=-1;const bsel={};
 function openSheet(n){if(!started||dead||hacking)return;sfx('ui');sheet=n;if(n==='map')msel=S.sys;shEl.classList.add('open');render()}
 function closeSheet(){if(!sheet)return;sheet=null;shEl.classList.remove('open');if(docked){docked=false;toast('Undocked')}save();refreshButtons()}
 function render(){$('#shT').textContent={map:'Star map',ship:docked?'Docked · '+(curSite.t==='station'?'Haven station':curSite.t==='trade'?curSite.n:'your base'):'Ship and cargo',skills:'Skills',base:'Base',market:'Market · '+SYS[S.sys].n}[sheet];
@@ -542,26 +560,35 @@ function storeH(){const bag=dockBag();
  if(bag){const sp=Math.floor(ST.cargo-used()),e=Object.entries(bag).filter(([,v])=>Math.floor(v)>0);
   return`<div class="lbl">${curSite.t==='station'?'Haven station':'Base'} storage</div>`+(e.length?e.map(([k,v])=>`<div class="site"><div><b>${dot(k)}${RES[k][0]}</b><small>${fmt(v)} stored</small></div><button data-a="load:${k}" ${sp>0?'':'disabled'}>Load into hold</button></div>`).join(''):'<p class="muted">Empty</p>')+'<p class="muted">Storage stays at this dock. Load goods into your hold to haul them to another dock or market.</p>'}
  return`<div class="lbl">Haven station storage</div>${resH(S.stores.haven,'Empty')}`+(S.base?`<div class="lbl">Base storage</div>${resH(S.stores.base,'Empty')}`:'')}
-function rShip(){const bag=dockBag();const sh=S.ships[S.cur],c=CLS[sh.c],yard=dockYard();const rows=[['Hull',fmt(ST.hull)],['Shield',fmt(ST.sh)],['Speed',ST.spd.toFixed(1)+' m/s'],['Gun damage',(ST.dmg*2).toFixed(1)+' per second'],['Weapon range',Math.round(ST.rng)+' m'],['Mining',ST.mine.toFixed(1)+' ore per second'],['Cargo hold',fmt(ST.cargo)],['Breach bonus','+'+ST.hack]];
- let h=`<button class="act" data-a="mkt" style="width:100%;margin-bottom:10px">${docked?'Open market':'Market prices in this system'}</button><div class="card"><h3>${c.n} ${ROM[sh.t-1]}</h3><div class="muted">${c.role} · ${c.d}</div><table class="st">${rows.map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td></tr>`).join('')}</table></div>`;
- h+=`<div class="lbl">Cargo · ${fmt(used())} / ${fmt(ST.cargo)}</div>${resH(S.cargo,docked?'Cargo moved to storage.':'Hold is empty.')}${storeH()}`;
- h+=`<div class="lbl">Hangar</div><p class="muted">Your active ship is destroyed if its hull reaches zero. Insurance, bought at any dock, pays back ${fmt(insPay({c:'war',t:1})/hullValue('war',1)*100)}% of the hull's value once.</p>`+S.ships.map((s,i)=>`<div class="site"><div><b>${CLS[s.c].n} ${ROM[s.t-1]}</b><small>${CLS[s.c].role} · ${s.ins?`<span class="ok">insured for ${fmt(insPay(s))} cr</span>`:'uninsured'}</small></div><div class="btns">${s.ins?'':`<button data-a="ins:${i}" ${docked&&S.cr>=insCost(s)?'':'disabled'}>Insure · ${fmt(insCost(s))} cr</button>`}${i===S.cur?'<span class="muted">Active</span>':`<button data-a="use:${i}" ${docked&&curSite.t!=='trade'?'':'disabled'}>Fly this</button>`}</div></div>`).join('');
- h+=`<div class="lbl">Shipyard</div>`+(docked?`<p class="muted">${yard?`This dock builds up to tier ${ROM[yard-1]}.`:curSite.t==='trade'?'Trade posts have no shipyard or hangar.':'Your base needs a Shipyard module.'}</p>`:'<p class="muted">Dock at Haven station or your base to build and switch ships.</p>');
- const unl=Math.max(1,Math.min(5,S.sk.engineering+1));
- for(const k of Object.keys(CLS)){const t=bsel[k]||Math.max(1,Math.min(unl,yard||1));
-  h+=`<div class="card"><h3>${CLS[k].n}</h3><div class="muted">${CLS[k].role} · ${CLS[k].d}</div><div class="tiers">${[1,2,3,4,5].map(n=>`<button class="${n===t?'on':''}" data-a="bt:${k}:${n}" aria-label="Tier ${n}">${ROM[n-1]}</button>`).join('')}</div>`;
-  const cost=shipCost(k,t),req=[];if(yard<t)req.push(`Shipyard ${t}`);if(S.sk.engineering<t-1)req.push(`Engineering ${t-1}`);const ok=docked&&!req.length&&afford(cost,bag);
-  h+=`<div class="row"><div class="muted">Tier ${ROM[t-1]} · insurance ${fmt(insCost({c:k,t}))} cr${req.length?` · <span style="color:var(--co)">needs ${req.join(', ')}</span>`:''}</div><button class="${ok?'act':''}" data-a="build:${k}:${t}" ${ok?'':'disabled'}>Build ${CLS[k].n} ${ROM[t-1]}</button></div>${costH(cost,bag)}</div>`}
+function rShip(){const bag=dockBag(),sh=S.ships[S.cur],c=CLS[sh.c],yard=dockYard(),dk=docked&&curSite.t!=='trade';
+ let h=`<button class="act" data-a="mkt" style="width:100%;margin-bottom:10px">${docked?'Open market':'Market prices in this system'}</button><div class="tiers" role="tablist">${[['ship','Ship'],['hangar','Hangar'],['yard','Shipyard']].map(([k,n])=>`<button class="${shipTab===k?'on':''}" data-a="tab:${k}" role="tab" aria-selected="${shipTab===k}">${n}</button>`).join('')}</div>`;
+ if(shipTab==='ship'){const rows=[['Hull',fmt(ST.hull)],['Shield',fmt(ST.sh)],['Speed',ST.spd.toFixed(1)+' m/s'],['Gun damage',(ST.dmg*2).toFixed(1)+' per second'],['Weapon range',Math.round(ST.rng)+' m'],['Mining',ST.mine.toFixed(1)+' ore per second · '+Math.round(ST.mrng)+' m'],['Cargo hold',fmt(ST.cargo)],['Breach bonus','+'+ST.hack]];
+  h+=`<div class="card"><h3>${c.n} ${ROM[sh.t-1]}</h3><div class="muted">${c.role} · ${c.d}</div><table class="st">${rows.map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td></tr>`).join('')}</table></div>`;
+  h+=`<div class="lbl">Fittings · ${sh.fit.length} slots</div>`+(dk?'':'<p class="muted">Dock at Haven station or your base to change fittings.</p>')+slotsOf(sh).map((t,i)=>{const f=sh.fit[i],opts=Object.keys(FIT).filter(k=>FIT[k].s===t&&(S.mods[k]||0)>0);
+   return`<div class="site"><div><b>${f?FIT[f].n:'Empty'}</b><small>${SLOTN[t]}${f?' · '+FIT[f].d:''}</small></div>${dk?`<button data-a="fs:${i}">${fsel===i?'Done':'Change'}</button>`:''}</div>`+(dk&&fsel===i?`<div class="btns" style="justify-content:flex-start;padding:8px 0">${opts.map(k=>`<button class="act" data-a="fit:${i}:${k}">Fit ${FIT[k].n} (${S.mods[k]})</button>`).join('')}${f?`<button data-a="unfit:${i}">Remove</button>`:''}${!opts.length&&!f?`<span class="muted">No ${t==='H'?'high':'low'}-slot modules in stock. Build some in the Shipyard tab.</span>`:''}</div>`:'')}).join('');
+  h+=`<div class="lbl">Cargo · ${fmt(used())} / ${fmt(ST.cargo)}</div>${resH(S.cargo,docked&&bag?'Cargo moved to storage.':'Hold is empty.')}${storeH()}`}
+ else if(shipTab==='hangar'){h+=`<p class="muted">Your active ship is destroyed if its hull reaches zero, along with its fittings. Insurance, bought at any dock, pays back 70% of the hull's value once.</p>`+S.ships.map((s,i)=>`<div class="site"><div><b>${CLS[s.c].n} ${ROM[s.t-1]}</b><small>${CLS[s.c].role} · ${s.fit.filter(Boolean).length}/${s.fit.length} fitted · ${s.ins?`<span class="ok">insured for ${fmt(insPay(s))} cr</span>`:'uninsured'}</small></div><div class="btns">${s.ins?'':`<button data-a="ins:${i}" ${docked&&S.cr>=insCost(s)?'':'disabled'}>Insure · ${fmt(insCost(s))} cr</button>`}${i===S.cur?'<span class="muted">Active</span>':`<button data-a="use:${i}" ${dk?'':'disabled'}>Fly this</button>`}</div></div>`).join('')}
+ else{h+=(docked?`<p class="muted">${yard?`This dock builds hulls up to tier ${ROM[yard-1]} and modules up to shipyard level ${yard}.`:curSite.t==='trade'?'Trade posts have no shipyard or hangar.':'Your base needs a Shipyard module.'}</p>`:'<p class="muted">Dock at Haven station or your base to build ships and modules.</p>');
+  const unl=Math.max(1,Math.min(5,S.sk.engineering+1));h+='<div class="lbl">Hulls</div>';
+  for(const k of Object.keys(CLS)){const t=bsel[k]||Math.max(1,Math.min(unl,yard||1));
+   h+=`<div class="card"><h3>${CLS[k].n}</h3><div class="muted">${CLS[k].role} · ${CLS[k].d}</div><div class="tiers">${[1,2,3,4,5].map(n=>`<button class="${n===t?'on':''}" data-a="bt:${k}:${n}" aria-label="Tier ${n}">${ROM[n-1]}</button>`).join('')}</div>`;
+   const cost=shipCost(k,t),req=[];if(yard<t)req.push(`Shipyard ${t}`);if(S.sk.engineering<t-1)req.push(`Engineering ${t-1}`);const ok=docked&&!req.length&&afford(cost,bag);
+   h+=`<div class="row"><div class="muted">Tier ${ROM[t-1]} · ${NSLOT[t-1]} fitting slots · insurance ${fmt(insCost({c:k,t}))} cr${req.length?` · <span style="color:var(--co)">needs ${req.join(', ')}</span>`:''}</div><button class="${ok?'act':''}" data-a="build:${k}:${t}" ${ok?'':'disabled'}>Build ${CLS[k].n} ${ROM[t-1]}</button></div>${costH(cost,bag)}</div>`}
+  h+='<div class="lbl">Modules</div>';
+  for(const[k,f]of Object.entries(FIT)){const cost=fitCost(k),need=yard<f.y,ok=docked&&!need&&afford(cost,bag);
+   h+=`<div class="card"><div class="row"><div><h3>${f.n}</h3><div class="muted">${SLOTN[f.s]} · ${f.d} · ${S.mods[k]||0} in stock${need?` · <span style="color:var(--co)">needs Shipyard ${f.y}</span>`:''}</div></div><button class="${ok?'act':''}" data-a="mod:${k}" ${ok?'':'disabled'}>Build</button></div>${costH(cost,bag)}</div>`}}
  return h}
-shB.addEventListener('click',ev=>{const b=ev.target.closest('[data-a]');if(!b||b.disabled)return;const[a,x,y]=b.dataset.a.split(':');
+shB.addEventListener('click',ev=>{const b=ev.target.closest('[data-a]');if(!b||b.disabled)return;const[a,x,y]=b.dataset.a.split(':');if(a==='use'||a==='hangar'||a==='mkt')shB.scrollTop=0;
  if(a==='sel')msel=+x;else if(a==='jump')return go(x+':0',+x);else if(a==='warp')return go(x+':'+y);
  else if(a==='train'){const L=S.sk[x]+1;if(L<=5&&S.sp>=L){S.sp-=L;S.sk[x]=L;sfx('skill');refreshStats();toast(`${SK[x][0]} trained to level ${L}`)}}
  else if(a==='up'){const L=S.base.m[x]+1,c=modCost(x,L);if(L<=5&&(x==='hub'||L<=S.base.m.hub)&&afford(c,S.stores.base)){pay(c,S.stores.base);sfx('coin');S.base.m[x]=L;refreshStats();spawnBase();toast(`${MODS[x][0]} now level ${L}`)}}
  else if(a==='load'){const bag=dockBag(),n=Math.min(Math.floor(bag&&bag[x]||0),Math.floor(ST.cargo-used()));if(n>0){bag[x]-=n;if(bag[x]<1e-6)delete bag[x];S.cargo[x]=(S.cargo[x]||0)+n;sfx('ui');toast(`Loaded ${fmt(n)} ${RES[x][0]} into your hold`)}}
- else if(a==='build'){const t=+y,c=shipCost(x,t),bag=dockBag();if(docked&&afford(c,bag)){pay(c,bag);sfx('dock');S.ships.push({c:x,t});toast(`${CLS[x].n} ${ROM[t-1]} built. Tap Fly this to take it out.`)}}
- else if(a==='bt'){bsel[x]=+y}
+ else if(a==='build'){const t=+y,c=shipCost(x,t),bag=dockBag();if(docked&&afford(c,bag)){pay(c,bag);sfx('dock');S.ships.push({c:x,t,fit:fitArr({c:x,t})});toast(`${CLS[x].n} ${ROM[t-1]} built. Tap Fly this to take it out.`)}}
+ else if(a==='bt'){bsel[x]=+y}else if(a==='tab'){shipTab=x;fsel=-1;shB.scrollTop=0}else if(a==='fs'){fsel=fsel===+x?-1:+x}
+ else if(a==='mod'){const c=fitCost(x),bag=dockBag();if(docked&&dockYard()>=FIT[x].y&&afford(c,bag)){pay(c,bag);S.mods[x]=(S.mods[x]||0)+1;sfx('dock');toast(`${FIT[x].n} built. Fit it from the Ship tab.`)}}
+ else if(a==='fit'||a==='unfit'){const sh=S.ships[S.cur],i=+x,old=sh.fit[i];if(docked&&curSite.t!=='trade'&&(a==='unfit'||(S.mods[y]>0&&FIT[y].s===slotsOf(sh)[i]))){if(old)S.mods[old]=(S.mods[old]||0)+1;if(a==='fit'){S.mods[y]--;sh.fit[i]=y}else sh.fit[i]=null;fsel=-1;refreshStats();S.hp={h:ST.hull,s:ST.sh};sfx('ui');toast(a==='fit'?`${FIT[y].n} fitted`:`${FIT[old].n} removed and returned to stock`)}}
  else if(a==='ins'){const sh=S.ships[+x],c=sh&&insCost(sh);if(docked&&sh&&!sh.ins&&S.cr>=c){S.cr-=c;sh.ins=true;sfx('coin');toast(`${CLS[sh.c].n} ${ROM[sh.t-1]} insured for ${fmt(insPay(sh))} cr`)}}
- else if(a==='mkt'){sheet='market'}else if(a==='hangar'){sheet='ship'}
+ else if(a==='mkt'){sheet='market'}else if(a==='hangar'){sheet='ship';shipTab='hangar'}
  else if(a==='sell'){const bag=dockBag()||S.cargo,have=Math.floor(bag[x]||0),n=y==='all'?have:Math.min(10,have);if(docked&&n>0){const g=n*price(S.sys,x);bag[x]-=n;if(bag[x]<1e-6)delete bag[x];S.cr+=g;S.stats.trades++;sfx('coin');toast(`Sold ${fmt(n)} ${RES[x][0]} for ${fmt(g)} cr`)}}
  else if(a==='buy'){const bag=dockBag()||S.cargo,b=buyP(S.sys,x),n=Math.min(10,Math.floor(S.cr/b),bag!==S.cargo?1e9:Math.floor(ST.cargo-used()));if(docked&&n>0){S.cr-=n*b;bag[x]=(bag[x]||0)+n;S.stats.trades++;sfx('coin');toast(`Bought ${fmt(n)} ${RES[x][0]} for ${fmt(n*b)} cr`)}}
  else if(a==='use'){if(docked&&curSite.t!=='trade'){S.cur=+x;S.hp=null;refreshStats();setShip()}}
@@ -569,7 +596,7 @@ shB.addEventListener('click',ev=>{const b=ev.target.closest('[data-a]');if(!b||b
 $('#shX').addEventListener('click',closeSheet);
 shEl.addEventListener('click',e=>{if(e.target===shEl)closeSheet()});
 document.querySelectorAll('[data-s]').forEach(b=>b.addEventListener('click',()=>{if(sheet===b.dataset.s)closeSheet();else{if(docked&&b.dataset.s!=='ship'){/* stay docked while browsing */}openSheet(b.dataset.s)}}));
-$('#tgt').addEventListener('click',e=>{const b=e.target.closest('[data-t]');if(!b||!target)return;if(b.dataset.t==='x')select(null);else auto={e:target,r:target.k==='enemy'?ST.rng*.7:target.k==='rock'?MR*.6:target.k==='can'?HR*.7:target.r+30}});
+$('#tgt').addEventListener('click',e=>{const b=e.target.closest('[data-t]');if(!b||!target)return;if(b.dataset.t==='x')select(null);else auto={e:target,r:target.k==='enemy'?ST.rng*.7:target.k==='rock'?ST.mrng*.6:target.k==='can'?HR*.7:target.r+30}});
 
 /* ---------- toasts ---------- */
 const recent={};
@@ -613,7 +640,7 @@ function update(dt){const T=now();
  for(const e of ents)if(e.k==='rock'||e.k==='dock'||e.k==='base'){const d=tv.copy(P.pos).sub(e.obj.position),L=d.length(),mn=e.r+3;if(L<mn&&L>0)P.pos.addScaledVector(d,(mn-L)/L)}
  if(planetCol){const d=tv.copy(P.pos).sub(planetCol.c),L=d.length();if(L<planetCol.r)P.pos.addScaledVector(d,(planetCol.r-L)/L)}
  if(P.pos.length()>950&&!warp){P.pos.multiplyScalar(950/P.pos.length());toast('Edge of the site. Warp from the Map to travel further.')}
- if(T-P.lastHit>4)S.hp.s=Math.min(ST.sh,S.hp.s+ST.sh*.05*dt);
+ if(T-P.lastHit>4)S.hp.s=Math.min(ST.sh,S.hp.s+ST.sh*ST.regen*dt);
  // enemies
  for(const e of ents){if(e.k!=='enemy')continue;const o=e.obj.position,to=tv.copy(P.pos).sub(o),d=to.length();
   if(!e.agg&&d<(e.pas?140:280))e.agg=true;tv3.set(0,0,0);
@@ -628,12 +655,12 @@ function update(dt){const T=now();
  if(mining){if(!target||target.k!=='rock'||!ents.includes(target)){const n=nearest('rock',500);if(n)select(n);else{mining=false;refreshButtons()}}
   if(mining&&target){const d=P.pos.distanceTo(target.obj.position)-target.r;
    if(target.ore==='vst'&&S.sk.mining<3){mining=false;toast('Voidstone needs Mining 3 for the deep core laser');refreshButtons()}
-   else if(d<=MR){const got=addCargo(target.ore,Math.min(ST.mine*dt,target.amt));
+   else if(d<=ST.mrng){const got=addCargo(target.ore,Math.min(ST.mine*dt,target.amt));
     if(got<=0){mining=false;toast('Cargo hold full. Dock to unload.');refreshButtons()}
     else{target.amt-=got;const st=S.st[S.site];if(st.rocks)st.rocks[target.i]=target.amt;S.stats.ore+=got;gainXP(got*.5);beam.material.color.set(RES[target.ore][1]);beamTo(target.obj.position);
      const sc=.35+.65*target.amt/target.max;target.obj.scale.setScalar(target.r0*sc);target.r=target.r0*sc;
      if(target.amt<=.01){toast(`${target.n} asteroid depleted`);boom(target.obj.position,1);removeEnt(target)}}}
-   else if(!auto&&mag<.12)auto={e:target,r:MR*.6}}}
+   else if(!auto&&mag<.12)auto={e:target,r:ST.mrng*.6}}}
  // missiles
  for(let i=mis.length-1;i>=0;i--){const m=mis[i];m.life-=dt;let gone=m.life<=0;
   if(!gone&&ents.includes(m.tg)){const d=tv.copy(m.tg.obj.position).sub(m.o.position),L=d.length();if(L<3){hitE(m.tg,m.dmg);boom(m.o.position,.9);gone=true}else m.v.lerp(d.normalize().multiplyScalar(95),Math.min(1,dt*3))}
@@ -647,7 +674,7 @@ function update(dt){const T=now();
 let crS=null;
 function hud(){if(crS!==S.cr){crS=S.cr;$('#crN').textContent=fmt(S.cr)+' cr'}const sb=$('#bS'),hb=$('#bH'),cb=$('#bC');sb.firstChild.style.width=S.hp.s/ST.sh*100+'%';hb.firstChild.style.width=Math.max(0,S.hp.h)/ST.hull*100+'%';const u=used();cb.firstChild.style.width=Math.min(100,u/ST.cargo*100)+'%';
  sb.lastChild.textContent=`Shield ${Math.ceil(S.hp.s)}`;hb.lastChild.textContent=`Hull ${Math.max(0,Math.ceil(S.hp.h))}`;cb.lastChild.textContent=`Cargo ${fmt(u)} / ${fmt(ST.cargo)}`;
- for(const k in CDMAX)$('#a'+k[0].toUpperCase()+k.slice(1)).style.setProperty('--cd',P.cd[k]/CDMAX[k]);
+ for(const k in CDMAX)$('#a'+k[0].toUpperCase()+k.slice(1)).style.setProperty('--cd',P.cd[k]/(k==='boost'?ST.boostCd:k==='salvo'?ST.salvoCd:CDMAX[k]));
  if(target){const d=P.pos.distanceTo(target.obj.position);$('#tN').textContent=target.n;$('#tI').textContent=(target.k==='rock'?`${fmt(target.amt)} ore left`:target.k==='enemy'?`Hull ${Math.max(0,Math.ceil(target.hp))} / ${target.max}`:target.k==='can'?'Hack within 26 m':target.k==='gate'?'Open Map to jump':'Docking available')+` · ${Math.round(d)} m`}}
 function updCam(){const tx=P.pos.x,ty=P.pos.y+1.6,tz=P.pos.z,cp=Math.cos(camP);
  cam.position.set(tx-Math.sin(camYaw)*cp*camD,ty+Math.sin(camP)*camD,tz-Math.cos(camYaw)*cp*camD);cam.lookAt(tx+Math.sin(camYaw)*8,ty+2,tz+Math.cos(camYaw)*8);

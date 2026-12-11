@@ -23,9 +23,12 @@ Open `index.html` in a browser. It loads Three.js r128 from cdnjs, so it needs a
 - **Combat:** raiders grow stronger with each system's threat level. Kills pay salvage and a bounty.
 - **Hacking:** a 5×5 breach puzzle in which each cell shows its distance to the core.
 - **Base:** command hub, refinery, shipyard, research lab and defense grid. The refinery and lab keep working while you're offline.
-- **Ships:** Burrow (miner), Wisp (scout) and Lancer (warship), each in tiers I–V.
+- **Ships:** Burrow (miner), Wisp (scout) and Lancer (warship), each in tiers I–V, built at any tier the shipyard and Engineering skill allow.
+- **Fittings:** each hull has 2–4 high and low slots for modules such as rail batteries, strip miners, shield boosters and cargo expanders. Modules are built at a shipyard and fitted while docked.
+- **Ship loss:** your active ship and its fittings are destroyed when the hull reaches zero. Insurance bought at a dock pays back 70% of the hull's value, and you always respawn in a free Burrow I.
+- **Storage:** Haven station and your base each keep their own storage. Load goods into your hold to move them between docks.
 - **Skills:** Mining, Gunnery, Shield ops, Hacking, Navigation and Engineering.
-- **Market:** prices differ by system and drift over time. Trade posts buy and sell from your cargo hold.
+- **Market:** prices differ by system and drift over time. Trade posts buy and sell from your cargo hold, while Haven station and your base trade with their own storage.
 - **Sound:** all effects are synthesized with Web Audio, and there's a mute button.
 
 The planned work is tracked in this repository's issues.
