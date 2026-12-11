@@ -193,14 +193,31 @@ const CLS={
  scout:{n:'Wisp',role:'Scout',hull:80,sh:90,spd:36,dmg:7,rng:55,mine:1,cargo:80,hack:4,col:0x5ef0d2,d:'Fast, with a codebreaker suite for relics.'},
  war:{n:'Lancer',role:'Warden',hull:170,sh:150,spd:26,dmg:15,rng:70,mine:.6,cargo:60,hack:0,col:0xff6b5a,d:'Heavy guns and thick plating.'}};
 const TIERC=[{fer:80},{fer:220,cob:90},{fer:420,cob:220,zyr:90,sal:20},{cob:520,zyr:260,vst:60,sal:60,rel:12},{zyr:720,vst:200,sal:150,rel:35}],CF={miner:1,scout:.8,war:1.25};
+/* ---------- balance: every tuning number in one place ---------- */
+const BAL={
+ tier:{stat:.4,spd:.07,rng:.05},                      // bonus per tier above I
+ skill:{mining:.15,gunnery:.12,shields:.12,navigation:.08,hacking:2,engineering:.05},
+ defGrid:.06,                                          // hull and shields per defense grid level
+ shield:{regen:.05,delay:4},                           // share of max per second; seconds after a hit
+ gun:{interval:.5},salvo:{mult:2.6},
+ enemy:{hpDrone:40,hp:70,hpTh:60,dmgDrone:2.5,dmg:4,dmgTh:2.6,rng:55,rngTh:5,spd:22,spdTh:2,acc:.75,accBoost:.5,cdMin:1.1,cdVar:.7,den:3,denTh:.5},
+ loot:{sal:3,salTh:4,bounty:10,bountyTh:15,denOre:20,denOreTh:15},
+ xp:{perSP:100,ore:.5,kill:15,killTh:12,den:20,hack:50,hackTh:25,hackSPChance:.15},
+ base:{refinery:{fer:4,cob:2,zyr:1,vst:.4},lab:.015,offlineCap:14400}, // per module level per minute; lab in SP; cap in seconds
+ market:{scarcity:[1.25,1,.88,.8],salSafe:1.3,salTh:.1,relSafe:1.45,relTh:.12,spread:.15,drift:.16,period:600000},
+ insurance:{cost:.3,pay:.7},
+ respawn:{den:180000,belt:600000,relic:300000},       // milliseconds
+ travel:{warp:2.4,jump:4,nav:.08,disrupted:1.5},
+ ambush:{chance:[0,0,.06,.1,.15],perCr:.000012,max:.5,count:2}};
+const pct=x=>Math.round(x*100)+'%';
 const SK={
- mining:['Mining','+15% ore yield per level.',{3:'Deep core laser: mine Voidstone'}],
- gunnery:['Gunnery','+12% weapon damage per level.',{2:'Salvo: fire a homing missile volley'}],
- shields:['Shield ops','+12% shield capacity per level.',{2:'Overcharge: restore 60% shields at once'}],
- hacking:['Hacking','+2 breach integrity per level.',{1:'Breach relics in Ashfall and Morrow Drift',2:'Trace: reveal one firewall as a breach starts',3:'Breach relics in The Hollow'}],
- navigation:['Navigation','+8% speed and faster warp and jump spool per level.',{1:'Boost: afterburner burst'}],
- engineering:['Engineering','Each level allows one higher ship tier and cuts ship costs 5%.',{1:'Tier II hulls',2:'Tier III hulls',3:'Tier IV hulls',4:'Tier V hulls'}]};
-const MODS={hub:['Command hub','Sets the level cap for every other module.',200],ref:['Refinery','Extracts ore from the planet while you fly, even offline.',150],yard:['Shipyard','Builds ships up to its level in tier.',180],lab:['Research lab','Generates skill points over time.',160],def:['Defense grid','+6% hull and shields on every ship per level.',140]};
+ mining:['Mining',`+${pct(BAL.skill.mining)} ore yield per level.`,{3:'Deep core laser: mine Voidstone'}],
+ gunnery:['Gunnery',`+${pct(BAL.skill.gunnery)} weapon damage per level.`,{2:'Salvo: fire a homing missile volley'}],
+ shields:['Shield ops',`+${pct(BAL.skill.shields)} shield capacity per level.`,{2:'Overcharge: restore 60% shields at once'}],
+ hacking:['Hacking',`+${BAL.skill.hacking} breach integrity per level.`,{1:'Breach relics in Ashfall and Morrow Drift',2:'Trace: reveal one firewall as a breach starts',3:'Breach relics in The Hollow'}],
+ navigation:['Navigation',`+${pct(BAL.skill.navigation)} speed and faster warp and jump spool per level.`,{1:'Boost: afterburner burst'}],
+ engineering:['Engineering',`Each level allows one higher ship tier and cuts ship and module costs ${pct(BAL.skill.engineering)}.`,{1:'Tier II hulls',2:'Tier III hulls',3:'Tier IV hulls',4:'Tier V hulls'}]};
+const MODS={hub:['Command hub','Sets the level cap for every other module.',200],ref:['Refinery','Extracts ore from the planet while you fly, even offline.',150],yard:['Shipyard','Builds ships up to its level in tier.',180],lab:['Research lab','Generates skill points over time.',160],def:['Defense grid',`+${pct(BAL.defGrid)} hull and shields on every ship per level.`,140]};
 const BASECOST={fer:300,cob:100},MR=42,HR=26,CDMAX={boost:12,salvo:14,over:25};
 // fittings: H = high slot (weapons, mining), L = low slot (defence, utility)
 const SLOTS={miner:['H','L','H','L'],scout:['H','L','L','L'],war:['H','L','H','H']},NSLOT=[2,2,3,3,4];
@@ -216,12 +233,12 @@ const FIT={
  coils:{n:'Afterburner coils',s:'L',d:'+12% speed, Boost recharges 30% faster',c:{cob:80,zyr:30},y:2,f:x=>{x.spd*=1.12;x.boostCd*=.7}},
  codebreaker:{n:'Codebreaker',s:'L',d:'+4 breach integrity',c:{cob:60,rel:6},y:1,f:x=>{x.hack+=4}}};
 const SLOTN={H:'High slot',L:'Low slot'};
-function fitCost(k){const o={};for(const[r,v]of Object.entries(FIT[k].c))o[r]=Math.round(v*(1-.05*S.sk.engineering));return o}
+function fitCost(k){const o={};for(const[r,v]of Object.entries(FIT[k].c))o[r]=Math.round(v*(1-BAL.skill.engineering*S.sk.engineering));return o}
 function fitArr(sh){const n=slotsOf(sh).length;sh.fit=(sh.fit||[]).slice(0,n);while(sh.fit.length<n)sh.fit.push(null);return sh.fit}
 function modCost(k,l){const f=[1,2.2,4.5,8,14][l-1],b=MODS[k][2],c={fer:Math.round(b*f)};if(l>=2)c.cob=Math.round(b*.5*f);if(l>=3)c.zyr=Math.round(b*.25*f);if(l>=4){c.vst=Math.round(b*.1*f);c.rel=l*5}return c}
 const hullValue=(c,t)=>Object.entries(shipCost(c,t)).reduce((a,[k,v])=>a+v*BASEP[k],0);
-const insCost=s=>Math.round(hullValue(s.c,s.t)*.3),insPay=s=>Math.round(hullValue(s.c,s.t)*.7);
-function shipCost(c,t){const o={};for(const[k,v]of Object.entries(TIERC[t-1]))o[k]=Math.round(v*CF[c]*(1-.05*S.sk.engineering));return o}
+const insCost=s=>Math.round(hullValue(s.c,s.t)*BAL.insurance.cost),insPay=s=>Math.round(hullValue(s.c,s.t)*BAL.insurance.pay);
+function shipCost(c,t){const o={};for(const[k,v]of Object.entries(TIERC[t-1]))o[k]=Math.round(v*CF[c]*(1-BAL.skill.engineering*S.sk.engineering));return o}
 
 /* ---------- save state ---------- */
 const KEY='voiddrift.save.v1';
@@ -232,13 +249,13 @@ let S=migrate(load());
 function save(){S.last=Date.now();try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
 let ST;
 function stats(sh){const o=baseStats(sh);for(const f of sh.fit||[])if(f&&FIT[f])FIT[f].f(o);return o}
-function baseStats(sh){const c=CLS[sh.c],m=1+.4*(sh.t-1),k=S.sk,dg=S.base?S.base.m.def:0;
- return{hull:c.hull*m*(1+.06*dg),sh:c.sh*m*(1+.12*k.shields)*(1+.06*dg),spd:c.spd*(1+.07*(sh.t-1))*(1+.08*k.navigation),dmg:c.dmg*m*(1+.12*k.gunnery),rng:c.rng*(1+.05*(sh.t-1)),mine:c.mine*m*(1+.15*k.mining),cargo:Math.round(c.cargo*m),hack:c.hack+sh.t-1,mrng:MR,regen:.05,salvoM:2.6,salvoCd:CDMAX.salvo,boostCd:CDMAX.boost}}
+function baseStats(sh){const c=CLS[sh.c],T=sh.t-1,m=1+BAL.tier.stat*T,k=S.sk,K=BAL.skill,dg=1+BAL.defGrid*(S.base?S.base.m.def:0);
+ return{hull:c.hull*m*dg,sh:c.sh*m*(1+K.shields*k.shields)*dg,spd:c.spd*(1+BAL.tier.spd*T)*(1+K.navigation*k.navigation),dmg:c.dmg*m*(1+K.gunnery*k.gunnery),rng:c.rng*(1+BAL.tier.rng*T),mine:c.mine*m*(1+K.mining*k.mining),cargo:Math.round(c.cargo*m),hack:c.hack+T,mrng:MR,regen:BAL.shield.regen,salvoM:BAL.salvo.mult,salvoCd:CDMAX.salvo,boostCd:CDMAX.boost}}
 function refreshStats(){ST=stats(S.ships[S.cur]);if(!S.hp)S.hp={h:ST.hull,s:ST.sh};S.hp.h=Math.min(S.hp.h,ST.hull);S.hp.s=Math.min(S.hp.s,ST.sh)}
 refreshStats();
 const used=()=>Object.values(S.cargo).reduce((a,b)=>a+b,0);
 function addCargo(k,n){const a=Math.min(n,ST.cargo-used());if(a<=0)return 0;S.cargo[k]=(S.cargo[k]||0)+a;return a}
-function gainXP(n){S.xp+=n;while(S.xp>=100){S.xp-=100;S.sp++;sfx('skill');toast('Skill point earned. Open Skills to train.')}}
+function gainXP(n){S.xp+=n;while(S.xp>=BAL.xp.perSP){S.xp-=BAL.xp.perSP;S.sp++;sfx('skill');toast('Skill point earned. Open Skills to train.')}}
 const afford=(c,bag)=>!!bag&&Object.entries(c).every(([k,v])=>(bag[k]||0)>=v);
 const pay=(c,bag)=>{for(const[k,v]of Object.entries(c))bag[k]-=v};
 // the base is paid for from your cargo hold first, then Haven station storage
@@ -246,14 +263,14 @@ const estPool=()=>{const o={};for(const k in RES)o[k]=Math.floor(S.cargo[k]||0)+
 function estPay(c){for(const[k,v]of Object.entries(c)){const a=Math.min(v,Math.floor(S.cargo[k]||0));S.cargo[k]=(S.cargo[k]||0)-a;if(S.cargo[k]<1e-6)delete S.cargo[k];S.stores.haven[k]-=v-a}}
 function passive(dt){if(!S.base)return;const m=S.base.m,f=dt/60,a=S.acc;
  const add=(k,v)=>{a[k]=(a[k]||0)+v;const w=Math.floor(a[k]);if(w>0){a[k]-=w;if(k==='sp'){S.sp+=w;toast('Research lab produced a skill point')}else S.stores.base[k]=(S.stores.base[k]||0)+w}};
- if(m.ref){add('fer',4*m.ref*f);if(m.ref>=2)add('cob',2*m.ref*f);if(m.ref>=3)add('zyr',m.ref*f);if(m.ref>=4)add('vst',.4*m.ref*f)}
- if(m.lab)add('sp',.04*m.lab*f)}
+ const rf=BAL.base.refinery;if(m.ref){add('fer',rf.fer*m.ref*f);if(m.ref>=2)add('cob',rf.cob*m.ref*f);if(m.ref>=3)add('zyr',rf.zyr*m.ref*f);if(m.ref>=4)add('vst',rf.vst*m.ref*f)}
+ if(m.lab)add('sp',BAL.base.lab*m.lab*f)}
 
 /* ---------- market ---------- */
 const BASEP={fer:8,cob:20,zyr:55,vst:150,sal:30,rel:120};
-function price(si,k,t=Date.now()){const sy=SYS[si];let m;if(k==='sal')m=1.3-.1*sy.th;else if(k==='rel')m=1.45-.12*sy.th;else m=[1.4,.95,.8,.7][Math.min(3,sy.ores.filter(o=>o===k).length)];
- const ph=hash(si+k)%1000/1000*PI*2;return Math.max(1,Math.round(BASEP[k]*m*(1+.16*Math.sin(t/600000*PI*2+ph))))}
-const buyP=(si,k)=>Math.ceil(price(si,k)*1.18);
+function price(si,k,t=Date.now()){const sy=SYS[si],q=BAL.market;let m;if(k==='sal')m=q.salSafe-q.salTh*sy.th;else if(k==='rel')m=q.relSafe-q.relTh*sy.th;else m=q.scarcity[Math.min(3,sy.ores.filter(o=>o===k).length)];
+ const ph=hash(si+k)%1000/1000*PI*2;return Math.max(1,Math.round(BASEP[k]*m*(1+q.drift*Math.sin(t/q.period*PI*2+ph))))}
+const buyP=(si,k)=>Math.ceil(price(si,k)*(1+BAL.market.spread));
 const trend=(si,k)=>price(si,k)-price(si,k,Date.now()-90000);
 
 /* ---------- sound (synthesized with Web Audio) ---------- */
@@ -388,7 +405,7 @@ function clearWorld(){for(const e of ents)e.el&&e.el.remove();ents=[];fx=[];mis=
 function reg(e){e.obj.userData.e=e;if(!e.obj.parent)world.add(e.obj);ents.push(e);mark(e);return e}
 function removeEnt(e){const i=ents.indexOf(e);if(i<0)return;ents.splice(i,1);world.remove(e.obj);disp(e.obj);e.el&&e.el.remove();if(target===e)select(null);if(auto&&auto.e===e)auto=null}
 function addEnemy(pos,th,pas){const drone=th===0,g=drone?droneMesh():shipMesh(th>=3?'war':'scout',Math.min(5,th+1),true);g.position.copy(pos);
- const hp=drone?40:70+60*th;return reg({k:'enemy',obj:g,r:4,n:drone?'Rogue drone':['','Raider','Raider gunship','Corsair','Hollow reaver'][th],hp,max:hp,dmg:drone?2.5:4+3.2*th,rng:drone?40:55+th*5,spd:drone?20:22+th*2,cd:1+rnd(),vel:new V3(),agg:false,pas,th,drone,side:rnd()<.5?-1:1})}
+ const E=BAL.enemy,hp=drone?E.hpDrone:E.hp+E.hpTh*th;return reg({k:'enemy',obj:g,r:4,n:drone?'Rogue drone':['','Raider','Raider gunship','Corsair','Hollow reaver'][th],hp,max:hp,dmg:drone?E.dmgDrone:E.dmg+E.dmgTh*th,rng:drone?40:E.rng+th*E.rngTh,spd:drone?20:E.spd+th*E.spdTh,cd:1+rnd(),vel:new V3(),agg:false,pas,th,drone,side:rnd()<.5?-1:1})}
 function home(){return S.base?S.base.site:'0:1'}
 function spawnBase(){const old=ents.find(e=>e.k==='base');if(old)removeEnt(old);if(!S.base||S.base.site!==S.site)return;const b=baseMesh();b.position.set(50,0,120);reg({k:'base',obj:b,r:24,n:'Your base'})}
 
@@ -404,17 +421,17 @@ function loadSite(id){
  else if(site.t==='trade'){const s=stationMesh(0xffc65a);s.position.set(0,-6,140);reg({k:'dock',obj:s,r:36,n:site.n})}
  else if(site.t==='planet'){const p=makePlanet(hash(si+':p'+site.pi),280);p.position.set(-170,-90,720);world.add(p);planetCol={c:p.position,r:285};
   const mo=makePlanet(hash(si+':m'+site.pi),40);mo.position.set(330,90,980);world.add(mo);spawnBase()}
- else if(site.t==='belt'){const n=12+Math.floor(r()*8),fresh=!st.rocks||t-(st.at||0)>600000;if(fresh){st.rocks=[];st.at=t}const L=[];
+ else if(site.t==='belt'){const n=12+Math.floor(r()*8),fresh=!st.rocks||t-(st.at||0)>BAL.respawn.belt;if(fresh){st.rocks=[];st.at=t}const L=[];
   for(let i=0;i<n;i++){const a=r()*PI*2,d=45+r()*210,ore=sy.ores[Math.floor(r()*sy.ores.length)],rad=2.5+r()*6,max=Math.round(rad*22*(1+sy.th*.25));if(fresh)st.rocks[i]=max;
    L.push({pos:new V3(Math.sin(a)*d,(r()-.5)*24,Math.cos(a)*d+70),ore,rad,max,i})}
   for(const q of L){const amt=st.rocks[q.i];if(!(amt>0))continue;const m=rockMesh(q.rad,q.ore,hash(id+q.i));m.position.copy(q.pos);const sc=.35+.65*amt/q.max;m.scale.setScalar(q.rad*sc);
    reg({k:'rock',obj:m,r:q.rad*sc,r0:q.rad,ore:q.ore,amt,max:q.max,i:q.i,n:RES[q.ore][0],spin:(r()-.5)*.3})}
   if(sy.th>=1&&rnd()<.2+sy.th*.12){for(let k=0;k<1+(sy.th>=3);k++)addEnemy(new V3((rnd()-.5)*200,0,260+rnd()*60),sy.th,true);toast('Raiders on scan nearby')}}
  else if(site.t==='pirate'){const d=denMesh();d.position.set(0,0,280);world.add(d);
-  if(st.cl&&t-st.cl<180000)toast(`The ${site.n.toLowerCase()} is quiet. Hostiles regroup in ${Math.ceil((180000-(t-st.cl))/1000)}s`);
-  else for(let k=0;k<3+sy.th;k++)addEnemy(new V3((r()-.5)*140,(r()-.5)*20,200+r()*90),sy.th,false)}
+  if(st.cl&&t-st.cl<BAL.respawn.den)toast(`The ${site.n.toLowerCase()} is quiet. Hostiles regroup in ${Math.ceil((BAL.respawn.den-(t-st.cl))/1000)}s`);
+  else for(let k=0;k<BAL.enemy.den+Math.floor(sy.th*BAL.enemy.denTh);k++)addEnemy(new V3((r()-.5)*140,(r()-.5)*20,200+r()*90),sy.th,false)}
  else if(site.t==='relic'){const d=derelictMesh();d.position.set(20,-10,200);world.add(d);
-  if(!st.cans||t-(st.ct||0)>300000){st.cans=[0,0,0,0];st.ct=t}
+  if(!st.cans||t-(st.ct||0)>BAL.respawn.relic){st.cans=[0,0,0,0];st.ct=t}
   for(let i=0;i<4;i++){const a=r()*PI*2,dd=40+r()*50,pos=new V3(Math.sin(a)*dd+20,(r()-.5)*16,Math.cos(a)*dd+170);if(st.cans[i])continue;const c=canMesh();c.position.copy(pos);reg({k:'can',obj:c,r:2,i,n:'Relic can'})}
   if(sy.th>=2&&st.cans.some(x=>!x))for(let k=0;k<sy.th-1;k++)addEnemy(new V3((rnd()-.5)*80,0,240),sy.th,true)}
  $('#sysN').textContent=sy.n;const sc=$('#sec');sc.textContent=sy.sec.toFixed(1);sc.style.background=secCol(sy.sec);$('#siteN').textContent=site.n;
@@ -443,9 +460,9 @@ function runFx(dt){for(let i=fx.length-1;i>=0;i--){const f=fx[i];f.t+=dt;const k
 const hitEl=$('#hit');let hitT=0;
 function hurt(d){if(dead||!started)return;P.lastHit=now();S.hp.s-=d;if(S.hp.s<0){S.hp.h+=S.hp.s;S.hp.s=0;hitEl.style.opacity=.8;clearTimeout(hitT);hitT=setTimeout(()=>hitEl.style.opacity=0,180)}{const tt=performance.now();if(tt-lastHs>120){lastHs=tt;sfx(S.hp.s>0?'shield':'hull')}}if(S.hp.h<=0)die()}
 function hitE(e,d){if(!ents.includes(e))return;e.hp-=d;for(const o of ents)if(o.k==='enemy'&&o.obj.position.distanceTo(e.obj.position)<220)o.agg=true;if(e.hp<=0)kill(e)}
-function kill(e){boom(e.obj.position,e.th>=3?2.2:1.5);removeEnt(e);const s=Math.round((3+e.th*4)*(.7+rnd()*.6));const got=addCargo('sal',s),bty=10+e.th*15;S.cr+=bty;gainXP(15+e.th*12);S.stats.kills++;
+function kill(e){boom(e.obj.position,e.th>=3?2.2:1.5);removeEnt(e);const L=BAL.loot,s=Math.round((L.sal+e.th*L.salTh)*(.7+rnd()*.6));const got=addCargo('sal',s),bty=L.bounty+e.th*L.bountyTh;S.cr+=bty;gainXP(BAL.xp.kill+e.th*BAL.xp.killTh);S.stats.kills++;
  toast(`${e.n} destroyed · +${bty} cr bounty`+(got?` · +${fmt(got)} Salvage`:''));
- if(curSite.t==='pirate'&&!ents.some(x=>x.k==='enemy')){S.st[S.site].cl=Date.now();const ore=SYS[S.sys].ores[0],n=addCargo(ore,20+e.th*15);toast(`Den cleared · +${fmt(n)} ${RES[ore][0]} from the stash`);gainXP(20)}save()}
+ if(curSite.t==='pirate'&&!ents.some(x=>x.k==='enemy')){S.st[S.site].cl=Date.now();const ore=SYS[S.sys].ores[0],n=addCargo(ore,L.denOre+e.th*L.denOreTh);toast(`Den cleared · +${fmt(n)} ${RES[ore][0]} from the stash`);gainXP(BAL.xp.den)}save()}
 function die(){dead=true;warp=null;firing=mining=false;auto=null;boom(P.pos,3);shipObj.visible=false;S.cargo={};
  const lost=S.ships.splice(S.cur,1)[0],nm=`${CLS[lost.c].n} ${ROM[lost.t-1]}`;let pay=0;if(lost.ins){pay=insPay(lost);S.cr+=pay}
  let i=S.ships.findIndex(x=>x.c==='miner'&&x.t===1);if(i<0){S.ships.push({c:'miner',t:1});i=S.ships.length-1}S.cur=i;S.hp={h:0,s:0};
@@ -456,7 +473,7 @@ function die(){dead=true;warp=null;firing=mining=false;auto=null;boom(P.pos,3);s
 /* ---------- warp & jump ---------- */
 function go(site,jumpSys){if(warp||dead)return;closeSheet();const jump=jumpSys!==undefined&&jumpSys!==S.sys;
  if(!jump&&site===S.site){toast('You are already here');return}
- warp={to:site,jump,t:0,sp:(jump?4:2.4)*(1-.08*S.sk.navigation),done:false};firing=mining=false;auto=null;refreshButtons();
+ warp={to:site,jump,t:0,sp:(jump?BAL.travel.jump:BAL.travel.warp)*(1-BAL.travel.nav*S.sk.navigation),done:false};firing=mining=false;auto=null;refreshButtons();
  const dn=jump?SYS[jumpSys].n:sites(S.sys).find(x=>x.id===site).n;$('#spT').textContent=(jump?'Jump drive spooling · ':'Warping to ')+dn;$('#spool').style.display='block';sfx('warp',warp.sp)}
 function flash(){const f=$('#fade');f.style.transition='none';f.style.opacity=warp.jump?.9:.45;requestAnimationFrame(()=>requestAnimationFrame(()=>{f.style.transition='opacity .8s';f.style.opacity=0}))}
 
@@ -500,8 +517,8 @@ function rHack(){const H=hacking;$('#hBar u').style.width=Math.max(0,H.integ/H.m
  $('#hint').textContent=H.msg;$('#hX').textContent=H.end?'Continue':'Disconnect'}
 $('#hg').addEventListener('click',ev=>{const b=ev.target.closest('[data-i]');const H=hacking;if(!b||!H||H.end)return;const i=+b.dataset.i;if(!avail(i))return;const c=H.cells[i];c.r=1;H.integ--;
  if(c.t==='fw'){H.integ-=2+H.th;H.msg=`Firewall hit: −${3+H.th} integrity.`}else if(c.t==='cache'){H.bonus+=1+H.th;H.msg=`Data cache found: +${1+H.th} relic data on success.`}else if(c.t==='core'){H.end=1}else H.msg=`${md(i,H.core)} steps from the core.`;
- if(H.end===1){const th=H.th,rel=2+th*2+H.bonus,ore=SYS[S.sys].ores[rnd()*SYS[S.sys].ores.length|0],oa=Math.round(10+rnd()*20*(1+th));const gr=addCargo('rel',rel),go2=addCargo(ore,oa);gainXP(50+25*th);S.stats.hacks++;
-  let m=`Core breached. +${fmt(gr)} Relic data, +${fmt(go2)} ${RES[ore][0]}.`;if(rnd()<.25){S.sp++;m+=' A fragment taught you a skill point.'}H.msg=m;doneCan(H.e)}
+ if(H.end===1){const th=H.th,rel=2+th*2+H.bonus,ore=SYS[S.sys].ores[rnd()*SYS[S.sys].ores.length|0],oa=Math.round(10+rnd()*20*(1+th));const gr=addCargo('rel',rel),go2=addCargo(ore,oa);gainXP(BAL.xp.hack+BAL.xp.hackTh*th);S.stats.hacks++;
+  let m=`Core breached. +${fmt(gr)} Relic data, +${fmt(go2)} ${RES[ore][0]}.`;if(rnd()<BAL.xp.hackSPChance){S.sp++;m+=' A fragment taught you a skill point.'}H.msg=m;doneCan(H.e)}
  else if(H.integ<=0){H.end=2;H.msg='Integrity lost. The can’s cache burned out.';doneCan(H.e)}
  sfx(H.end===1?'win':H.end===2?'fail':c.t==='fw'?'fw':c.t==='cache'?'cache':'probe');rHack()});
 function doneCan(e){const st=S.st[S.site];if(st&&st.cans)st.cans[e.i]=1;removeEnt(e);save()}
@@ -536,21 +553,21 @@ function rMap(){const L=[];SYS.forEach((s,i)=>s.links.forEach(j=>{if(j>i)L.push(
  let h=`<svg class="smap" viewBox="0 0 100 64">${L.join('')}${SYS.map((s,i)=>`<g data-a="sel:${i}"><circle cx="${s.x}" cy="${s.y}" r="7" fill="transparent"/>${i===S.sys?`<circle cx="${s.x}" cy="${s.y}" r="4.4" fill="none" stroke="#5ef0d2" stroke-width=".5"/>`:''}${i===msel?`<circle cx="${s.x}" cy="${s.y}" r="5.6" fill="none" stroke="#fff" stroke-width=".3" stroke-dasharray="1 1"/>`:''}<circle cx="${s.x}" cy="${s.y}" r="2.4" fill="#${s.star.toString(16)}"/><text x="${s.x}" y="${s.y+8}" text-anchor="middle">${s.n}</text><text x="${s.x}" y="${s.y-5.2}" text-anchor="middle" style="fill:${secCol(s.sec)}">${s.sec.toFixed(1)}</text></g>`).join('')}</svg>`;
  const m=SYS[msel],adj=SYS[S.sys].links.includes(msel);
  h+=`<div class="card" style="margin-top:10px"><div class="row"><div><h3>${m.n}</h3><div class="muted">${THREAT[m.th]} threat · ores: ${[...new Set(m.ores)].map(k=>dot(k)+RES[k][0]).join(', ')}${S.base&&+S.base.site.split(':')[0]===msel?' · your base':''}</div></div>`+
-  (msel===S.sys?'<span class="muted">You are here</span>':adj?`<button class="act" data-a="jump:${msel}">Jump · ${(4*(1-.08*S.sk.navigation)).toFixed(1)}s</button>`:`<span class="muted">No direct route. Jump via ${m.links.filter(j=>SYS[S.sys].links.includes(j)).map(j=>SYS[j].n).join(' or ')||'another system'}.</span>`)+'</div></div>';
- h+=`<div class="lbl">Sites in ${SYS[S.sys].n}</div>`+sites(S.sys).map(s=>{const st=S.st[s.id]||{},sy=SYS[S.sys];let note={gate:'Jump gate · arrival point',station:'Dock, storage, market, tier I shipyard',trade:'Market · trade from your cargo hold',planet:'Planet'+(S.base&&S.base.site===s.id?' · your base':!S.base?' · can host a base':''),belt:'Ores: '+[...new Set(sy.ores)].map(k=>RES[k][0]).join(', '),pirate:`${THREAT[sy.th]} hostiles`+(st.cl&&Date.now()-st.cl<180000?' · cleared':''),relic:`Relic cans · needs Hacking ${HACKREQ[sy.th]}`}[s.t];
+  (msel===S.sys?'<span class="muted">You are here</span>':adj?`<button class="act" data-a="jump:${msel}">Jump · ${(BAL.travel.jump*(1-BAL.travel.nav*S.sk.navigation)).toFixed(1)}s</button>`:`<span class="muted">No direct route. Jump via ${m.links.filter(j=>SYS[S.sys].links.includes(j)).map(j=>SYS[j].n).join(' or ')||'another system'}.</span>`)+'</div></div>';
+ h+=`<div class="lbl">Sites in ${SYS[S.sys].n}</div>`+sites(S.sys).map(s=>{const st=S.st[s.id]||{},sy=SYS[S.sys];let note={gate:'Jump gate · arrival point',station:'Dock, storage, market, tier I shipyard',trade:'Market · trade from your cargo hold',planet:'Planet'+(S.base&&S.base.site===s.id?' · your base':!S.base?' · can host a base':''),belt:'Ores: '+[...new Set(sy.ores)].map(k=>RES[k][0]).join(', '),pirate:`${THREAT[sy.th]} hostiles`+(st.cl&&Date.now()-st.cl<BAL.respawn.den?' · cleared':''),relic:`Relic cans · needs Hacking ${HACKREQ[sy.th]}`}[s.t];
   return`<div class="site"><div><b>${s.n}</b><small>${note}</small></div>${s.id===S.site?'<span class="muted">Here</span>':`<button data-a="warp:${s.id}">Warp</button>`}</div>`}).join('');return h}
 function rSkills(){let h=`<div class="card"><div class="row"><div><div class="big">${S.sp}</div><div class="muted">skill points to spend</div></div><div style="flex:1;max-width:260px"><div class="bar"><u style="width:${S.xp}%;background:linear-gradient(90deg,#1fb59a,#5ef0d2)"></u><span>${Math.floor(S.xp)} / 100 XP to next point</span></div><div class="muted" style="margin-top:4px;font-size:14px">Earn XP by mining, fighting and hacking. A research lab adds points over time.</div></div></div></div>`;
  for(const[k,[n,d,u]]of Object.entries(SK)){const L=S.sk[k],c=L+1;h+=`<div class="card"><div class="row"><div><h3>${n} ${pips(L)}</h3><div class="muted">${d}</div></div>${L>=5?'<span class="muted">Mastered</span>':`<button class="${S.sp>=c?'act':''}" data-a="train:${k}" ${S.sp>=c?'':'disabled'}>Train · ${c} SP</button>`}</div>`+
   Object.entries(u).map(([lv,t])=>`<div class="unl"><span class="${L>=lv?'ok':''}">Level ${lv}</span>: ${t}</div>`).join('')+'</div>'}return h}
 function rBase(){if(!S.base)return`<div class="card"><h3>No base yet</h3><p class="muted">Fly to any planet site and tap Establish base. A base adds a dock, a shipyard that reaches tier V, and modules that keep producing while you are away.</p><div class="lbl">Cost, paid from your cargo hold and then Haven station storage</div>${costH(BASECOST,estPool())}</div><div class="lbl">Haven station storage</div>${resH(S.stores.haven,'Empty. Dock at Haven station to unload cargo.')}`;
  const m=S.base.m;let h=`<div class="card"><div class="row"><div><h3>${S.base.n}</h3><div class="muted">${SYS[+S.base.site.split(':')[0]].n} system</div></div></div><div class="lbl" style="margin-top:8px">Base storage</div>${resH(S.stores.base,'Empty. Dock here to unload cargo.')}</div>`;
- const eff={hub:l=>`Modules can reach level ${l}`,ref:l=>l?['Ferrite '+4*l,l>=2?'Cobaltine '+2*l:'',l>=3?'Zyrium '+l:'',l>=4?'Voidstone '+(.4*l).toFixed(1):''].filter(Boolean).join(', ')+' per minute':'Not built',yard:l=>l?`Builds up to tier ${ROM[l-1]}`:'Not built',lab:l=>l?`${(2.4*l).toFixed(1)} skill points per hour`:'Not built',def:l=>l?`+${6*l}% hull and shields`:'Not built'};
+ const eff={hub:l=>`Modules can reach level ${l}`,ref:l=>{const r=BAL.base.refinery,v=x=>+(x*l).toFixed(1);return l?['Ferrite '+v(r.fer),l>=2?'Cobaltine '+v(r.cob):'',l>=3?'Zyrium '+v(r.zyr):'',l>=4?'Voidstone '+v(r.vst):''].filter(Boolean).join(', ')+' per minute':'Not built'},yard:l=>l?`Builds up to tier ${ROM[l-1]}`:'Not built',lab:l=>l?`${(BAL.base.lab*60*l).toFixed(1)} skill points per hour`:'Not built',def:l=>l?`+${pct(BAL.defGrid*l)} hull and shields`:'Not built'};
  for(const[k,[n,d]]of Object.entries(MODS)){const L=m[k],nx=L+1,cap=k!=='hub'&&nx>m.hub,c=nx<=5?modCost(k,nx):null;
   h+=`<div class="card"><div class="row"><div><h3>${n} ${pips(L)}</h3><div class="muted">${d}</div><div class="unl ok">${eff[k](L)}</div></div>${!c?'<span class="muted">Max level</span>':cap?'<span class="muted">Upgrade the hub first</span>':`<button class="${afford(c,S.stores.base)?'act':''}" data-a="up:${k}" ${afford(c,S.stores.base)?'':'disabled'}>${L?'Upgrade':'Build'}</button>`}</div>${c&&!cap?costH(c,S.stores.base):''}</div>`}
  return h+'<p class="muted">Modules can be upgraded from anywhere. Costs come out of base storage, so haul materials here and dock to unload them.</p>'}
 function rMarket(){const si=S.sys,bag=dockBag()||S.cargo,hold=bag===S.cargo,space=ST.cargo-used();
  let h=`<div class="card"><div class="row"><div><div class="big">${fmt(S.cr)} cr</div><div class="muted">${docked?(!hold?`Trading with ${curSite.t==='station'?'Haven station':'base'} storage`:`Trading from your cargo hold · ${fmt(used())} / ${fmt(ST.cargo)}`):'Dock at a trade post, Haven station or your base to trade.'}</div></div>${docked&&curSite.t!=='trade'?'<button data-a="hangar">Hangar</button>':''}</div></div>
- <p class="muted">Each system pays differently: ores sell high where they are scarce. Prices drift over about ten minutes. Buying costs 18% over the sell price.</p>`;
+ <p class="muted">Each system pays differently: ores sell high where they are scarce. Prices drift over about ten minutes. Buying costs ${pct(BAL.market.spread)} over the sell price.</p>`;
  for(const k of Object.keys(RES)){const p=price(si,k),b=buyP(si,k),tr=trend(si,k),have=Math.floor(bag[k]||0);let bi=0,bp=0;SYS.forEach((x,i)=>{const q=price(i,k);if(q>bp){bp=q;bi=i}});
   const canBuy=docked&&S.cr>=b&&(!hold||space>=1);
   h+=`<div class="mrow"><div><b>${dot(k)}${RES[k][0]}</b> <span class="muted">· you have ${fmt(have)}</span><div class="px">Sells for ${p} cr <span class="${tr>0?'up':tr<0?'dn':''}">${tr>0?'▲ rising':tr<0?'▼ falling':''}</span> · Buy at ${b} cr</div><small>${bi===si?'Best price in known space is here':`Sells best in ${SYS[bi].n} at ${bp} cr`}</small></div>
@@ -562,12 +579,12 @@ function storeH(){const bag=dockBag();
  return`<div class="lbl">Haven station storage</div>${resH(S.stores.haven,'Empty')}`+(S.base?`<div class="lbl">Base storage</div>${resH(S.stores.base,'Empty')}`:'')}
 function rShip(){const bag=dockBag(),sh=S.ships[S.cur],c=CLS[sh.c],yard=dockYard(),dk=docked&&curSite.t!=='trade';
  let h=`<button class="act" data-a="mkt" style="width:100%;margin-bottom:10px">${docked?'Open market':'Market prices in this system'}</button><div class="tiers" role="tablist">${[['ship','Ship'],['hangar','Hangar'],['yard','Shipyard']].map(([k,n])=>`<button class="${shipTab===k?'on':''}" data-a="tab:${k}" role="tab" aria-selected="${shipTab===k}">${n}</button>`).join('')}</div>`;
- if(shipTab==='ship'){const rows=[['Hull',fmt(ST.hull)],['Shield',fmt(ST.sh)],['Speed',ST.spd.toFixed(1)+' m/s'],['Gun damage',(ST.dmg*2).toFixed(1)+' per second'],['Weapon range',Math.round(ST.rng)+' m'],['Mining',ST.mine.toFixed(1)+' ore per second · '+Math.round(ST.mrng)+' m'],['Cargo hold',fmt(ST.cargo)],['Breach bonus','+'+ST.hack]];
+ if(shipTab==='ship'){const rows=[['Hull',fmt(ST.hull)],['Shield',fmt(ST.sh)],['Speed',ST.spd.toFixed(1)+' m/s'],['Gun damage',(ST.dmg/BAL.gun.interval).toFixed(1)+' per second'],['Weapon range',Math.round(ST.rng)+' m'],['Mining',ST.mine.toFixed(1)+' ore per second · '+Math.round(ST.mrng)+' m'],['Cargo hold',fmt(ST.cargo)],['Breach bonus','+'+ST.hack]];
   h+=`<div class="card"><h3>${c.n} ${ROM[sh.t-1]}</h3><div class="muted">${c.role} · ${c.d}</div><table class="st">${rows.map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td></tr>`).join('')}</table></div>`;
   h+=`<div class="lbl">Fittings · ${sh.fit.length} slots</div>`+(dk?'':'<p class="muted">Dock at Haven station or your base to change fittings.</p>')+slotsOf(sh).map((t,i)=>{const f=sh.fit[i],opts=Object.keys(FIT).filter(k=>FIT[k].s===t&&(S.mods[k]||0)>0);
    return`<div class="site"><div><b>${f?FIT[f].n:'Empty'}</b><small>${SLOTN[t]}${f?' · '+FIT[f].d:''}</small></div>${dk?`<button data-a="fs:${i}">${fsel===i?'Done':'Change'}</button>`:''}</div>`+(dk&&fsel===i?`<div class="btns" style="justify-content:flex-start;padding:8px 0">${opts.map(k=>`<button class="act" data-a="fit:${i}:${k}">Fit ${FIT[k].n} (${S.mods[k]})</button>`).join('')}${f?`<button data-a="unfit:${i}">Remove</button>`:''}${!opts.length&&!f?`<span class="muted">No ${t==='H'?'high':'low'}-slot modules in stock. Build some in the Shipyard tab.</span>`:''}</div>`:'')}).join('');
   h+=`<div class="lbl">Cargo · ${fmt(used())} / ${fmt(ST.cargo)}</div>${resH(S.cargo,docked&&bag?'Cargo moved to storage.':'Hold is empty.')}${storeH()}`}
- else if(shipTab==='hangar'){h+=`<p class="muted">Your active ship is destroyed if its hull reaches zero, along with its fittings. Insurance, bought at any dock, pays back 70% of the hull's value once.</p>`+S.ships.map((s,i)=>`<div class="site"><div><b>${CLS[s.c].n} ${ROM[s.t-1]}</b><small>${CLS[s.c].role} · ${s.fit.filter(Boolean).length}/${s.fit.length} fitted · ${s.ins?`<span class="ok">insured for ${fmt(insPay(s))} cr</span>`:'uninsured'}</small></div><div class="btns">${s.ins?'':`<button data-a="ins:${i}" ${docked&&S.cr>=insCost(s)?'':'disabled'}>Insure · ${fmt(insCost(s))} cr</button>`}${i===S.cur?'<span class="muted">Active</span>':`<button data-a="use:${i}" ${dk?'':'disabled'}>Fly this</button>`}</div></div>`).join('')}
+ else if(shipTab==='hangar'){h+=`<p class="muted">Your active ship is destroyed if its hull reaches zero, along with its fittings. Insurance, bought at any dock, pays back ${pct(BAL.insurance.pay)} of the hull's value once.</p>`+S.ships.map((s,i)=>`<div class="site"><div><b>${CLS[s.c].n} ${ROM[s.t-1]}</b><small>${CLS[s.c].role} · ${s.fit.filter(Boolean).length}/${s.fit.length} fitted · ${s.ins?`<span class="ok">insured for ${fmt(insPay(s))} cr</span>`:'uninsured'}</small></div><div class="btns">${s.ins?'':`<button data-a="ins:${i}" ${docked&&S.cr>=insCost(s)?'':'disabled'}>Insure · ${fmt(insCost(s))} cr</button>`}${i===S.cur?'<span class="muted">Active</span>':`<button data-a="use:${i}" ${dk?'':'disabled'}>Fly this</button>`}</div></div>`).join('')}
  else{h+=(docked?`<p class="muted">${yard?`This dock builds hulls up to tier ${ROM[yard-1]} and modules up to shipyard level ${yard}.`:curSite.t==='trade'?'Trade posts have no shipyard or hangar.':'Your base needs a Shipyard module.'}</p>`:'<p class="muted">Dock at Haven station or your base to build ships and modules.</p>');
   const unl=Math.max(1,Math.min(5,S.sk.engineering+1));h+='<div class="lbl">Hulls</div>';
   for(const k of Object.keys(CLS)){const t=bsel[k]||Math.max(1,Math.min(unl,yard||1));
@@ -640,16 +657,16 @@ function update(dt){const T=now();
  for(const e of ents)if(e.k==='rock'||e.k==='dock'||e.k==='base'){const d=tv.copy(P.pos).sub(e.obj.position),L=d.length(),mn=e.r+3;if(L<mn&&L>0)P.pos.addScaledVector(d,(mn-L)/L)}
  if(planetCol){const d=tv.copy(P.pos).sub(planetCol.c),L=d.length();if(L<planetCol.r)P.pos.addScaledVector(d,(planetCol.r-L)/L)}
  if(P.pos.length()>950&&!warp){P.pos.multiplyScalar(950/P.pos.length());toast('Edge of the site. Warp from the Map to travel further.')}
- if(T-P.lastHit>4)S.hp.s=Math.min(ST.sh,S.hp.s+ST.sh*ST.regen*dt);
+ if(T-P.lastHit>BAL.shield.delay)S.hp.s=Math.min(ST.sh,S.hp.s+ST.sh*ST.regen*dt);
  // enemies
  for(const e of ents){if(e.k!=='enemy')continue;const o=e.obj.position,to=tv.copy(P.pos).sub(o),d=to.length();
   if(!e.agg&&d<(e.pas?140:280))e.agg=true;tv3.set(0,0,0);
   if(e.agg&&!dead){to.divideScalar(d||1);if(d>e.rng*.75)tv3.copy(to).multiplyScalar(e.spd);else tv3.set(to.z,0,-to.x).multiplyScalar(e.spd*.7*e.side).addScaledVector(to,(d-e.rng*.55)*.25);
-   e.cd-=dt;if(d<e.rng&&e.cd<=0){e.cd=1.1+rnd()*.7;const hit=rnd()<(P.boost>0?.5:.75);tracer(o,hit?P.pos:tv4.copy(P.pos).add(tv2.set(rnd()-.5,rnd()-.5,rnd()-.5).multiplyScalar(12)),0xff5a46);sfx('eshot',o);if(hit)hurt(e.dmg*(.8+rnd()*.4));if(dead)return}}
+   e.cd-=dt;if(d<e.rng&&e.cd<=0){e.cd=BAL.enemy.cdMin+rnd()*BAL.enemy.cdVar;const hit=rnd()<(P.boost>0?BAL.enemy.accBoost:BAL.enemy.acc);tracer(o,hit?P.pos:tv4.copy(P.pos).add(tv2.set(rnd()-.5,rnd()-.5,rnd()-.5).multiplyScalar(12)),0xff5a46);sfx('eshot',o);if(hit)hurt(e.dmg*(.8+rnd()*.4));if(dead)return}}
   e.vel.lerp(tv3,1-Math.exp(-1.6*dt));o.addScaledVector(e.vel,dt);const f=e.agg?to:e.vel;if(f.x||f.z)e.obj.rotation.y=Math.atan2(f.x,f.z);if(e.drone)e.obj.rotation.x+=dt*1.5}
  // guns
  if(firing){if(!target||target.k!=='enemy'||!ents.includes(target)){const n=nearest('enemy',700);if(n)select(n);else{firing=false;refreshButtons()}}
-  if(firing&&target){const d=P.pos.distanceTo(target.obj.position);if(d<=ST.rng){if(P.cd.fire<=0){P.cd.fire=.5;P.side*=-1;tv4.set(Math.cos(P.yaw)*P.side*1.4,.3,-Math.sin(P.yaw)*P.side*1.4).add(P.pos);tracer(tv4,target.obj.position,0x7ff6ff);sfx('shot');hitE(target,ST.dmg*(.85+rnd()*.3))}}else if(!auto&&mag<.12)auto={e:target,r:ST.rng*.8}}}
+  if(firing&&target){const d=P.pos.distanceTo(target.obj.position);if(d<=ST.rng){if(P.cd.fire<=0){P.cd.fire=BAL.gun.interval;P.side*=-1;tv4.set(Math.cos(P.yaw)*P.side*1.4,.3,-Math.sin(P.yaw)*P.side*1.4).add(P.pos);tracer(tv4,target.obj.position,0x7ff6ff);sfx('shot');hitE(target,ST.dmg*(.85+rnd()*.3))}}else if(!auto&&mag<.12)auto={e:target,r:ST.rng*.8}}}
  // mining
  beam.visible=false;
  if(mining){if(!target||target.k!=='rock'||!ents.includes(target)){const n=nearest('rock',500);if(n)select(n);else{mining=false;refreshButtons()}}
@@ -657,7 +674,7 @@ function update(dt){const T=now();
    if(target.ore==='vst'&&S.sk.mining<3){mining=false;toast('Voidstone needs Mining 3 for the deep core laser');refreshButtons()}
    else if(d<=ST.mrng){const got=addCargo(target.ore,Math.min(ST.mine*dt,target.amt));
     if(got<=0){mining=false;toast('Cargo hold full. Dock to unload.');refreshButtons()}
-    else{target.amt-=got;const st=S.st[S.site];if(st.rocks)st.rocks[target.i]=target.amt;S.stats.ore+=got;gainXP(got*.5);beam.material.color.set(RES[target.ore][1]);beamTo(target.obj.position);
+    else{target.amt-=got;const st=S.st[S.site];if(st.rocks)st.rocks[target.i]=target.amt;S.stats.ore+=got;gainXP(got*BAL.xp.ore);beam.material.color.set(RES[target.ore][1]);beamTo(target.obj.position);
      const sc=.35+.65*target.amt/target.max;target.obj.scale.setScalar(target.r0*sc);target.r=target.r0*sc;
      if(target.amt<=.01){toast(`${target.n} asteroid depleted`);boom(target.obj.position,1);removeEnt(target)}}}
    else if(!auto&&mag<.12)auto={e:target,r:ST.mrng*.6}}}
@@ -692,7 +709,7 @@ function loop(t){requestAnimationFrame(loop);const dt=Math.min(.05,(t-last)/1000
  updCam();updMarks();hud();if((ctxT+=dt)>.3){ctxT=0;ctxTick()}R.render(scene,cam)}
 
 /* ---------- boot ---------- */
-const before=JSON.stringify(S.stores.base),away=Math.min((Date.now()-(S.last||Date.now()))/1000,14400);if(away>60)passive(away);
+const before=JSON.stringify(S.stores.base),away=Math.min((Date.now()-(S.last||Date.now()))/1000,BAL.base.offlineCap);if(away>60)passive(away);
 let awayMsg='';if(away>60&&S.base){const b=JSON.parse(before),g=Object.entries(S.stores.base).map(([k,v])=>[k,v-(b[k]||0)]).filter(([,v])=>v>0);if(g.length)awayMsg='While you were away your refinery stored '+g.map(([k,v])=>`${fmt(v)} ${RES[k][0]}`).join(', ')}
 setShip();loadSite(S.site);refreshButtons();
 let lp=Date.now();setInterval(()=>{const n=Date.now();if(started)passive((n-lp)/1000);lp=n},1000);

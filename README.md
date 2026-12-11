@@ -32,3 +32,13 @@ Open `index.html` in a browser. It loads Three.js r128 from cdnjs, so it needs a
 - **Sound:** all effects are synthesized with Web Audio, and there's a mute button.
 
 The planned work is tracked in this repository's issues.
+
+## Balance
+
+Every tuning number (stats, enemy scaling, loot, XP, production, market, insurance, respawn and travel times) lives in the `BAL` table near the top of the script in `index.html`. After changing it, run:
+
+```
+node tools/balance-report.mjs
+```
+
+It reads the tables straight from `index.html` and prints den and ambush fights for every ship and tier, research lab rates, the best trade route for each good, and hull and insurance values.
