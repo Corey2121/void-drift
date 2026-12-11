@@ -1,0 +1,10 @@
+# GitHub Pages (Jekyll) settings. The native app projects hold links into
+# node_modules that only exist after npm install, which breaks the Pages build.
+exclude:
+  - android
+  - ios
+  - node_modules
+  - resources
+  - tests
+  - tools
+  - src
