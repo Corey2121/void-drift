@@ -12,6 +12,7 @@ import {mEvent} from './missions.js';
 import {toast} from './tutorial.js';
 import * as THREE from 'three';
 import {vibe} from './native.js';
+import {repKill,spawnMaw,mawWin} from './story.js';
 /* ---------- world ---------- */
 export const world=new THREE.Group();scene.add(world);
 export let ents=[],fx=[],mis=[],target=null;G.firing=false;G.mining=false;G.auto=null;G.warp=null;export let dead=false;G.docked=false;G.started=false;G.sheet=null;G.hacking=null;export let curSite=null,planetCol=null;G.fovT=62;
@@ -26,12 +27,13 @@ export let EV=null;
 export function clearWorld(){EV=null;for(const e of ents)e.el&&e.el.remove();ents=[];fx=[];mis=[];pClear();for(const c of[...world.children]){world.remove(c);disp(c)}planetCol=null}
 export function reg(e){e.obj.userData.e=e;if(!e.obj.parent)world.add(e.obj);ents.push(e);mark(e);return e}
 export function removeEnt(e){const i=ents.indexOf(e);if(i<0)return;ents.splice(i,1);world.remove(e.obj);disp(e.obj);e.el&&e.el.remove();if(target===e)select(null);if(G.auto&&G.auto.e===e)G.auto=null}
-export function addEnemy(pos,th,pas,role='raider'){const drone=th===0,Q=BAL.roles[role]||BAL.roles.raider,boss=role==='boss',sc={heavy:1.35,boss:2,interceptor:.85,hauler:1.9}[role]||1;
- const g=drone?droneMesh():shipMesh(role==='hauler'?'miner':boss||role==='heavy'||(th>=3&&role==='raider')?'war':'scout',Math.min(5,th+1+(boss?1:0)),true,{disruptor:0xb46bff,interceptor:0xffa030,boss:0xff2050,hauler:0xffc65a}[role]);
+export function addEnemy(pos,th,pas,role='raider'){const drone=th===0,Q=BAL.roles[role]||BAL.roles.raider,boss=role==='boss',sc={heavy:1.35,boss:2,interceptor:.85,hauler:1.9,sovereign:3.4}[role]||1,sov=role==='sovereign';
+ const g=drone?droneMesh():shipMesh(role==='hauler'?'miner':boss||sov||role==='heavy'||(th>=3&&role==='raider')?'war':'scout',Math.min(5,th+1+(boss||sov?1:0)),true,{disruptor:0xb46bff,interceptor:0xffa030,boss:0xff2050,hauler:0xffc65a,sovereign:0xff2a5a}[role]);
  if(!drone&&role==='disruptor')part(g,new THREE.TorusGeometry(3.2,.16,6,28),M(0xb46bff,1),0,0,0,PI/2);
  if(!drone)g.scale.multiplyScalar(sc);g.position.copy(pos);
- const E=BAL.enemy,hp=(drone?E.hpDrone:E.hp+E.hpTh*th)*Q.hp,nm=drone?'Rogue drone':role==='raider'?['','Raider','Raider gunship','Corsair','Hollow reaver'][th]:['','Raider','Raider','Corsair','Hollow'][th]+' '+Q.n;
- return reg({k:'enemy',obj:g,r:4*sc,n:nm,role,hp,max:hp,dmg:(drone?E.dmgDrone:E.dmg+E.dmgTh*th)*Q.dmg,rng:(drone?40:E.rng+th*E.rngTh)*Q.rng,spd:(drone?20:E.spd+th*E.spdTh)*Q.spd,cdm:Q.cd,cd:1+rnd(),vel:new V3(),agg:false,pas,th,drone,side:rnd()<.5?-1:1})}
+ const E=BAL.enemy,hp=(drone?E.hpDrone:E.hp+E.hpTh*th)*Q.hp,nm=drone?'Rogue drone':sov?Q.n:role==='raider'?['','Raider','Raider gunship','Corsair','Hollow reaver'][th]:['','Raider','Raider','Corsair','Hollow'][th]+' '+Q.n;
+ const en=reg({k:'enemy',obj:g,r:4*sc,n:nm,role,hp,max:hp,dmg:(drone?E.dmgDrone:E.dmg+E.dmgTh*th)*Q.dmg,rng:(drone?40:E.rng+th*E.rngTh)*Q.rng,spd:(drone?20:E.spd+th*E.spdTh)*Q.spd,cdm:Q.cd,cd:1+rnd(),vel:new V3(),agg:false,pas,th,drone,side:rnd()<.5?-1:1});
+ if(sov){part(g,new THREE.TorusGeometry(3.6,.2,6,36),M(0xff2a5a,1),0,0,0,PI/2);en.cg=glow(0xff2a5a,1,.9);en.cg.position.set(0,0,3.4);en.cg.visible=false;g.add(en.cg)}return en}
 export function rollEvent(site,sy){const E=BAL.events;if(rnd()>=E.chance)return;const pool=site.t==='belt'?['meteor','derelict']:site.t==='planet'||site.t==='gate'?(sy.th?['derelict','convoy']:['derelict']):[];if(pool.length)startEvent(pool[rnd()*pool.length|0],sy)}
 export function startEvent(ev,sy){const E=BAL.events;
  if(ev==='derelict'){const d=derelictMesh();d.scale.setScalar(.6);d.position.set(-130,20,250);world.add(d);for(let i=0;i<2;i++){const c=canMesh();c.position.set(-130+(i?22:-22),18,215);reg({k:'can',obj:c,r:2,i:-1,n:'Drifting relic can'})}
@@ -81,6 +83,7 @@ export function loadSite(id,amb){
   if(!st.cans||t-(st.ct||0)>BAL.respawn.relic){st.cans=[0,0,0,0];st.ct=t}
   for(let i=0;i<4;i++){const a=r()*PI*2,dd=40+r()*50,pos=new V3(Math.sin(a)*dd+20,(r()-.5)*16,Math.cos(a)*dd+170);if(st.cans[i])continue;const c=canMesh();c.position.copy(pos);reg({k:'can',obj:c,r:2,i,n:'Relic can'})}
   if(sy.th>=2&&st.cans.some(x=>!x))for(let k=0;k<sy.th-1;k++)addEnemy(new V3((rnd()-.5)*80,0,240),sy.th,true)}
+ else if(site.t==='maw'){const d=derelictMesh();d.scale.setScalar(2.4);d.position.set(30,-40,470);world.add(d);const v=glow(0xff2a5a,520,.35);v.position.set(30,-20,560);world.add(v);spawnMaw(r)}
  $('#sysN').textContent=sy.n;const sc=$('#sec');sc.textContent=sy.sec.toFixed(1);sc.style.background=secCol(sy.sec);$('#siteN').textContent=site.n;
  if(!amb)rollEvent(site,sy);
  ctxTick();save()}
@@ -123,7 +126,8 @@ export function hitFxP(from,sh){const r=4.6*shipObj.scale.x;tv5.copy(from||P.pos
  else{flashObj(shipObj);burst(P.pos.x+tv5.x*2,P.pos.y+tv5.y*2,P.pos.z+tv5.z*2,Math.round(12*FXK()),16,0xff9a40,.45,1,.15,3)}}
 export function hurt(d,from){if(dead||!G.started)return;P.lastHit=now();S.hp.s-=d;hitFxP(from,S.hp.s>=0);vibe(S.hp.s>=0?'light':'medium');if(S.hp.s<0){S.hp.h+=S.hp.s;S.hp.s=0;hitEl.style.opacity=.8;clearTimeout(hitT);hitT=setTimeout(()=>hitEl.style.opacity=0,180)}{const tt=performance.now();if(tt-G.lastHs>120){G.lastHs=tt;sfx(S.hp.s>0?'shield':'hull')}}if(S.hp.h<=0)die()}
 export function hitE(e,d){if(!ents.includes(e))return;e.hp-=d;flashObj(e.obj);{const o=e.obj.position;tv5.copy(P.pos).sub(o).normalize().multiplyScalar(e.r*.6).add(o);burst(tv5.x,tv5.y,tv5.z,Math.round(7*FXK()),18,0xffb060,.35,.9,.1,3)}for(const o of ents)if(o.k==='enemy'&&o.obj.position.distanceTo(e.obj.position)<220)o.agg=true;if(e.hp<=0)kill(e)}
-export function kill(e){boom(e.obj.position,e.th>=3?2.2:1.5);vibe('heavy');removeEnt(e);const L=BAL.loot,lm=(BAL.roles[e.role]||{}).loot||1,s=Math.round((L.sal+e.th*L.salTh)*(.7+rnd()*.6)*lm);const got=addCargo('sal',s),bty=(L.bounty+e.th*L.bountyTh)*lm;if(e.role==='boss'){const rl=addCargo('rel',2+e.th);if(rl)toast(`The warlord's hold had ${rl} Relic data`)}
+export function kill(e){if(e.role==='sovereign'){boom(e.obj.position,4);vibe('heavy');removeEnt(e);S.stats.kills++;mawWin();return}
+ boom(e.obj.position,e.th>=3?2.2:1.5);vibe('heavy');removeEnt(e);repKill(e);const L=BAL.loot,lm=(BAL.roles[e.role]||{}).loot||1,s=Math.round((L.sal+e.th*L.salTh)*(.7+rnd()*.6)*lm);const got=addCargo('sal',s),bty=(L.bounty+e.th*L.bountyTh)*lm;if(e.role==='boss'){const rl=addCargo('rel',2+e.th);if(rl)toast(`The warlord's hold had ${rl} Relic data`)}
  if(e.role==='hauler'){const os=SYS[S.sys].ores,ore=os[os.length-1],n=addCargo(ore,BAL.events.haulOre+BAL.events.haulOreTh*e.th),rl=addCargo('rel',1+e.th);toast(`Convoy hauler cracked open: +${fmt(n)} ${RES[ore][0]}`+(rl?`, +${rl} Relic data`:''))}S.cr+=bty;gainXP((BAL.xp.kill+e.th*BAL.xp.killTh)*lm);S.stats.kills++;
  toast(`${e.n} destroyed · +${bty} cr bounty`+(got?` · +${fmt(got)} Salvage`:''));
  if(curSite.t==='ambush'&&!ents.some(x=>x.k==='enemy')){const n=addCargo('sal',5+e.th*5);gainXP(BAL.xp.den);toast(`Ambush beaten · +${fmt(n)} Salvage. Warp on when ready.`)}

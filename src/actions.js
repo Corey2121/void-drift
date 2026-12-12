@@ -8,8 +8,9 @@ import {glow} from './render.js';
 import {world,mis,target,dead,P,tv,tv2,select,nearest} from './world.js';
 import {startHack} from './hack.js';
 import {toast} from './tutorial.js';
+import {step} from './story.js';
 /* ---------- abilities ---------- */
-export function act(a){if(!G.started||dead||G.sheet||G.hacking||G.paused||G.pz)return;
+export function act(a){if(!G.started||dead||G.sheet||G.hacking||G.paused||G.pz||G.story)return;
  if(a==='fire'){G.firing=!G.firing;if(G.firing&&(!target||target.k!=='enemy')){const n=nearest('enemy',700);if(n)select(n);else{G.firing=false;toast('No hostiles on scan')}}}
  else if(a==='mine'){G.mining=!G.mining;if(G.mining){if(!target||target.k!=='rock'){const n=nearest('rock',500);if(n)select(n);else{G.mining=false;toast('No asteroids here. Warp to a belt from the Map.')}}if(G.mining&&used()>=ST.cargo-.01){G.mining=false;toast('Cargo hold full. Dock to unload.')}}}
  else if(a==='hack'){const t=target&&target.k==='can'?target:nearest('can',700);if(!t)toast('No relic cans here. Warp to a derelict relay.');else{select(t);const req=HACKREQ[SYS[S.sys].th];if(S.sk.hacking<req)toast(`Relics here need Hacking ${req}`);else if(P.pos.distanceTo(t.obj.position)>HR)G.auto={e:t,r:HR*.7,then:'hack'};else startHack(t)}}
@@ -29,5 +30,7 @@ export function objective(){if(S.tut>=0)return'';const st=S.stats,mt=Math.max(..
  if(st.hacks<1)return'<b>Next:</b> hack a relic can at a derelict relay.';
  if(!st.trades)return'<b>Next:</b> sell cargo at a market. Ores pay most where they are scarce.';
  if(!st.missions)return'<b>Next:</b> take a contract from the mission board at Haven or a trade post.';
+ const sp=step();if(sp)return`<b>Story:</b> ${sp.t}. Open Missions for the details.`;
  if(mt<3)return'<b>Next:</b> train Engineering and build a tier III hull.';
- return'<b>Next:</b> push into The Hollow for Voidstone and deep relics.'}
+ if(!S.maw.kills)return'<b>Next:</b> destroy the Maw Sovereign in Ossuary Reach.';
+ return'<b>Next:</b> earn Honored standing with every faction, or hunt the Sovereign again for its heart.'}

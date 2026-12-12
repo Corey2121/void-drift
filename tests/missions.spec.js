@@ -23,9 +23,9 @@ test('deliver and clear missions complete',async({page})=>{
   let s=await g.st();expect(s.cr).toBe(2000);expect(s.cargo.cob||0).toBe(10);expect(s.missions).toHaveLength(1);expect(s.stats.missions).toBe(1);
   await page.click('#shX');await page.click('[data-s="map"]');
   await expect(page.locator('#shB')).toContainText('Clear the rogue drone nest');
-  await page.click('[data-a="mis"]');await page.click('[data-a^="mjump:"]');
+  await page.click('[data-a="mis"]');await page.locator('.card',{hasText:'Clear the rogue'}).locator('[data-a^="mjump:"]').click();
   await expect(page.locator('#sysN')).toHaveText(/Halcyon/,{timeout:15_000});
-  await page.waitForTimeout(1000);await page.click('[data-s="map"]');await page.waitForTimeout(200);await page.click('[data-a="mis"]');await page.waitForTimeout(200);await page.click('[data-a^="mgo:"]');
+  await page.waitForTimeout(1000);await page.click('[data-s="map"]');await page.waitForTimeout(200);await page.click('[data-a="mis"]');await page.waitForTimeout(200);await page.locator('.card',{hasText:'Clear the rogue'}).locator('[data-a^="mgo:"]').click();
   await expect(page.locator('#siteN')).toContainText('drone',{timeout:15_000});
   await page.dispatchEvent('#aFire','pointerdown');
   expect(await until(async()=>(await g.st()).stats.missions===2,60_000)).toBeTruthy();

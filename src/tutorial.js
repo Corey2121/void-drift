@@ -1,5 +1,5 @@
 // The guided first flight and toasts.
-import './missions.js'; // load order: see README, "Code layout"
+import './story.js'; // load order: see README, "Code layout"
 import {$,G} from './util.js';
 import {S,save,used} from './save.js';
 import {sfx} from './audio.js';

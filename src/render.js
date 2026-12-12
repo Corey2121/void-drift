@@ -68,7 +68,7 @@ export function flashTick(o,dt){const u=o.userData;if(!(u.fl>0))return;u.fl=Math
 export const M=(c,e=0,o={})=>new THREE.MeshStandardMaterial(Object.assign({color:c,metalness:.55,roughness:.5,flatShading:true,emissive:e?c:0,emissiveIntensity:e},o));
 export function part(g,geo,mat,x,y,z,rx=0,ry=0,rz=0){const m=new THREE.Mesh(geo,mat);m.position.set(x,y,z);m.rotation.set(rx,ry,rz);g.add(m);return m}
 export const B=(w,h,d)=>new THREE.BoxGeometry(w,h,d),Cy=(a,b,h,s)=>new THREE.CylinderGeometry(a,b,h,s),Co=(r,h,s)=>new THREE.ConeGeometry(r,h,s);
-export function shipMesh(c,t,en,ac,hc){const g=new THREE.Group(),acc=ac||(en?0xff3b30:CLS[c].col),H=M(en?0x4a3c40:hc||HULLC[t-1]),A=M(acc,.8),D=M(0x252b33),gp=[];
+export function shipMesh(c,t,en,ac,hc){const g=new THREE.Group(),acc=ac||(en?0xff3b30:CLS[c].col),H=M(en?0x4a3c40:hc||HULLC[t-1]),A=M(acc,.8),D=M(0x252b33),gp=[];c=CLS[c].m||c;
  if(c==='miner'){part(g,B(2.6,1.5,4),H,0,0,0);part(g,Cy(.8,1.3,1.8,6),H,0,0,2.8,PI/2);part(g,B(1.2,.6,1.2),A,0,.95,.6);
   for(const s of[-1,1]){part(g,Cy(.6,.6,3.8,8),D,s*1.9,-.2,-.3,PI/2);part(g,B(.25,.25,2.6),A,s*1.31,.45,.4);gp.push([s*1.9,-.2,-2.3])}}
  else if(c==='scout'){part(g,Co(.8,5,6),H,0,0,.7,PI/2);part(g,Cy(.5,.7,1.4,6),D,0,0,-1.9,PI/2);part(g,new THREE.SphereGeometry(.42,10,8),A,0,.42,1);

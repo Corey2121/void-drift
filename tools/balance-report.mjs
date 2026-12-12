@@ -24,4 +24,13 @@ console.log('\nBest trade route per good (mid-drift prices; drift can add or rem
 for(const k of Object.keys(BASEP)){let best=null;SYS.forEach((a,i)=>SYS.forEach((b,j)=>{if(i===j)return;const buy=Math.ceil(price(i,k)*(1+B.market.spread)),sell=price(j,k),m=(sell-buy)/buy;if(!best||m>best.m)best={a:a.n,b:b.n,buy,sell,m}}));
  console.log(`  ${pad(k,4)} buy in ${pad(best.a,13)} at ${pad(best.buy,4)} sell in ${pad(best.b,13)} at ${pad(best.sell,4)} margin ${Math.round(best.m*100)}%`)}
 console.log('\nSHIPS: hull value and insurance');
-for(const c of Object.keys(CLS))console.log('  '+pad(CLS[c].n,7)+[1,2,3,4,5].map(t=>{const v=Object.entries(TIERC[t-1]).reduce((a,[k,x])=>a+x*CF[c]*BASEP[k],0);return `T${t} ${Math.round(v)} (ins ${Math.round(v*B.insurance.cost)})`}).join('  '));
+for(const c of Object.keys(CLS))console.log('  '+pad(CLS[c].n,8)+[1,2,3,4,5].map(t=>{const v=Object.entries(TIERC[t-1]).reduce((a,[k,x])=>a+x*CF[c]*BASEP[k],0);return `T${t} ${Math.round(v)} (ins ${Math.round(v*B.insurance.cost)})`}).join('  '));
+// the Maw: escorts first, then the Sovereign while its two escort waves join in; it fires throughout.
+// Assumes Overcharge is used whenever it's ready and half the lances land; ignores shield regeneration, missiles,
+// fittings and dodging (all help the player), so it errs on the hard side.
+{const M=B.maw,mix=['heavy','interceptor','heavy','interceptor','heavy','interceptor','disruptor'];
+ console.log('\nThe Maw Sovereign at tier V, Gunnery 5 and Shield ops 5: hit points left (LOST = destroyed), fight length');
+ for(const c of Object.keys(CLS)){const s=ship(c,5,5,5),boss=enemy(4,'sovereign'),es=mix.map(r=>enemy(4,r));let taken=0,time=0;
+  for(let i=0;i<es.length;i++){const tk=es[i].hp/s.dps;time+=tk;for(let j=i;j<es.length;j++)taken+=es[j].dps*tk;taken+=boss.dps*tk}
+  const bt=boss.hp/s.dps;time+=bt;taken+=boss.dps*bt;const k=CLS[c];taken-=(1+Math.floor(time/25))*.6*k.sh*(1+B.tier.stat*4)*(1+B.skill.shields*5);taken+=Math.floor(time/(M.lanceEvery+M.lanceCharge))*M.lance*.5;
+  console.log('  '+pad(CLS[c].n,8)+pad(s.hp-taken>0?Math.round(s.hp-taken):'LOST',7)+Math.round(time)+' s')}}
